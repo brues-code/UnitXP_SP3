@@ -433,6 +433,33 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
 			</Scripts>
 		</CheckButton>
 
+		<CheckButton name="xpsp3_checkButton_hideEXPtext" inherits="UICheckButtonTemplate">
+			<Anchors>
+				<Anchor point="TOPLEFT">
+					<Offset>
+						<AbsDimension x="274" y="-250"/>
+					</Offset>
+				</Anchor>
+			</Anchors>
+			<Scripts>
+        		<OnLoad>
+            	getglobal(this:GetName().."Text"):SetText("Hide EXP Text");
+          		</OnLoad>
+				<OnClick>
+					UnitXP_SP3_UI_OnClick(this);
+				</OnClick>
+          		<OnEnter>
+            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	xpsp3tooltip:SetText("Don't show that purple message when gaining experience point");
+				xpsp3tooltip:AddLine("Some people don't like it...",1,1,1);
+            	xpsp3tooltip:Show();
+          		</OnEnter>
+          		<OnLeave>
+            	xpsp3tooltip:Hide();
+          		</OnLeave>
+			</Scripts>
+		</CheckButton>
+
 		<EditBox name="xpsp3_editBox_combatTextSP3_fontSize" letters="2" autoFocus="false" numeric="true">
     		<Size x="40" y="32" />
     		<Anchors>
