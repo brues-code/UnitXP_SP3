@@ -495,7 +495,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
         		<OnEditFocusGained>
            			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
            			xpsp3tooltip:SetText("Adjust combat text font size");
-					xpsp3tooltip:AddLine("Range from 10 to 99",1,1,1);
+					xpsp3tooltip:AddLine("Range from 10 to 99. Press Enter to confirm",1,1,1);
            			xpsp3tooltip:Show();
        			</OnEditFocusGained>
        			<OnEditFocusLost>
@@ -544,7 +544,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
         		<OnEditFocusGained>
            			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
            			xpsp3tooltip:SetText("Limit frames-per-second to the specific value");
-					xpsp3tooltip:AddLine("Zero means no limit",1,1,1);
+					xpsp3tooltip:AddLine("Zero means no limit. Press Enter to confirm",1,1,1);
            			xpsp3tooltip:Show();
        			</OnEditFocusGained>
        			<OnEditFocusLost>
