@@ -10,7 +10,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
   <Frame name="xpsp3Frame" toplevel="true" frameStrata="DIALOG" movable="true" enableMouse="true" hidden="true" parent="UIParent">
 	<TitleRegion setAllPoints="true"/>
     <Size>
-		<AbsDimension x="550" y="385"/>
+		<AbsDimension x="550" y="430"/>
 	</Size>
     <Anchors>
 		<Anchor point="CENTER" relativeTo="UIParent" />
@@ -77,7 +77,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
 				<Anchors>
 					<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 						<Offset>
-							<AbsDimension x="295" y="-260"/>
+							<AbsDimension x="295" y="-300"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -87,17 +87,27 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
 				<Anchors>
 					<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 						<Offset>
-							<AbsDimension x="413" y="-260"/>
+							<AbsDimension x="413" y="-300"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+			</FontString>
+			<FontString name="xpsp3_fontString_combatTextSP3_fontName" inherits="GameFontNormal" text="Font:" justifyH="LEFT" justifyV="TOP">
+				<Size x="200" y="440" />
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
+						<Offset>
+							<AbsDimension x="295" y="-335"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
 			</FontString>
 			<FontString inherits="GameFontNormal" text="Targeting functions could be accessed via Key Bindings Menu" justifyH="CENTER" justifyV="TOP">
-				<Size x="500" y="440" />
+				<Size x="550" y="430" />
 				<Anchors>
 					<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 						<Offset>
-							<AbsDimension x="0" y="-325"/>
+							<AbsDimension x="0" y="-370"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -440,7 +450,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
 			<Anchors>
 				<Anchor point="TOPLEFT">
 					<Offset>
-						<AbsDimension x="274" y="-220"/>
+						<AbsDimension x="274" y="-260"/>
 					</Offset>
 				</Anchor>
 			</Anchors>
@@ -467,7 +477,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
 			<Anchors>
 				<Anchor point="TOPLEFT">
 					<Offset>
-						<AbsDimension x="274" y="-290"/>
+						<AbsDimension x="274" y="-220"/>
 					</Offset>
 				</Anchor>
 			</Anchors>
@@ -495,7 +505,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
     		<Anchors>
         		<Anchor point="TOPLEFT">
             		<Offset>
-						<AbsDimension x="343" y="-250"/>
+						<AbsDimension x="343" y="-290"/>
 					</Offset>
         		</Anchor>
     		</Anchors>
@@ -542,7 +552,7 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
     		<Anchors>
         		<Anchor point="TOPLEFT">
             		<Offset>
-						<AbsDimension x="490" y="-250"/>
+						<AbsDimension x="490" y="-290"/>
 					</Offset>
         		</Anchor>
     		</Anchors>
@@ -584,7 +594,53 @@ xsi:schemaLocation="http://www.blizzard.com/wow/ui/ C:\Projects\WoW\Bin\Interfac
     		</Scripts>
     		<FontString inherits="ChatFontNormal" />
 		</EditBox>
-
+		<EditBox name="xpsp3_editBox_combatTextSP3_fontName" autoFocus="false" numeric="false">
+    		<Size x="150" y="32" />
+    		<Anchors>
+        		<Anchor point="TOPLEFT">
+            		<Offset>
+						<AbsDimension x="336" y="-325"/>
+					</Offset>
+        		</Anchor>
+    		</Anchors>
+    		<Layers>
+        		<Layer level="BACKGROUND">
+            		<Texture file="Interface\ChatFrame\UI-ChatInputBorder-Left">
+                		<Size x="100" y="32" />
+                		<Anchors>
+                    		<Anchor point="LEFT">
+                        		<Offset x="-10" y="0" />
+                    		</Anchor>
+                		</Anchors>
+                		<TexCoords left="0" right="0.4" top="0" bottom="1.0"/>
+            		</Texture>
+            		<Texture file="Interface\ChatFrame\UI-ChatInputBorder-Right">
+                		<Size x="100" y="32" />
+                		<Anchors>
+                    		<Anchor point="RIGHT">
+                        		<Offset x="10" y="0" />
+                    		</Anchor>
+                		</Anchors>
+                		<TexCoords left="0.6" right="1.0" top="0" bottom="1.0"/>
+            		</Texture>
+        		</Layer>
+    		</Layers>
+    		<Scripts>
+        		<OnEditFocusGained>
+           			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
+           			xpsp3tooltip:SetText("Change the font of combat text");
+					xpsp3tooltip:AddLine("Input a font name in operating system. Press Enter to confirm",1,1,1);
+           			xpsp3tooltip:Show();
+       			</OnEditFocusGained>
+       			<OnEditFocusLost>
+           			xpsp3tooltip:Hide();
+       			</OnEditFocusLost>
+				<OnEnterPressed>
+					UnitXP_SP3_UI_OnClick(this);
+				</OnEnterPressed>
+    		</Scripts>
+    		<FontString inherits="ChatFontNormal" />
+		</EditBox>
 
 		<EditBox name="xpsp3_editBox_FPScap" letters="3" autoFocus="false" numeric="true">
     		<Size x="50" y="32" />
