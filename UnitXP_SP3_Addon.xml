@@ -437,14 +437,14 @@
 				</Anchors>
 				<Scripts>
 					<OnLoad>
-            	getglobal(this:GetName().."Text"):SetText("Keep Weather Clear");
+            	getglobal(this:GetName().."Text"):SetText("Disable Rain");
           		</OnLoad>
 					<OnClick>
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("This would fix FPS-drop during bad weather at the cost of losing weather particles visual");
+            	xpsp3tooltip:SetText("This would fix FPS-drop at the cost of losing raining particles");
 				xpsp3tooltip:AddLine("Toggling the switch would influence the next weather event but not the current one",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
