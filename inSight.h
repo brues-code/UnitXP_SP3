@@ -27,4 +27,11 @@ int UnitXP_behind(const void* me, const void* mob);
 int UnitXP_behind(const uint64_t guidMe, const uint64_t guidMob);
 int UnitXP_behind(const std::string me, const std::string mob);
 
+// Facing of a unit in radians, in [0, 2*pi), 0 = north, counter-clockwise (like GetPlayerFacing).
+// effectiveFacing: toward its target for an NPC meleeing in place (its facing value is stale then).
+// Return false on error
+bool UnitXP_facing(const void* unit, float& rawFacing, float& effectiveFacing);
+bool UnitXP_facing(const uint64_t guid, float& rawFacing, float& effectiveFacing);
+bool UnitXP_facing(const std::string unit, float& rawFacing, float& effectiveFacing);
+
 extern float behind_threshold;

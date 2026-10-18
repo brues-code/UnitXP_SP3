@@ -254,6 +254,99 @@ int UnitXP_behind(const string unit0, const string unit1) {
     return UnitXP_behind(guid0, guid1);
 }
 
+// Angle in [0, 2*pi): the same convention as the game's facing value and GetPlayerFacing()
+static float normalizedAngle(float angle) {
+    const float fullCircle = static_cast<float>(2 * M_PI);
+    angle = std::fmod(angle, fullCircle);
+    if (angle < 0) {
+        angle += fullCircle;
+    }
+    return angle;
+}
+
+// Facing of a unit in radians, in [0, 2*pi): 0 is north (+x) and it grows counter-clockwise
+// seen from above (pi/2 is west, +y), like GetPlayerFacing().
+// rawFacing is the value the client holds for the unit.
+// effectiveFacing is the direction the unit really points to: the same as rawFacing, except
+// for an NPC in combat that is not moving and has its target in line of sight. The server does
+// not refresh such an NPC's facing while it melees (see UnitXP_behind above), so the direction
+// toward its target is used, exactly as UnitXP_behind does.
+// Return false on error (not a unit, not visible...)
+bool UnitXP_facing(const void* unitvoid, float& rawFacing, float& effectiveFacing) {
+    if (!unitvoid) {
+        return false;
+    }
+
+    uint32_t unit = reinterpret_cast<uint32_t>(unitvoid);
+
+    if ((unit & 1) != 0) {
+        return false;
+    }
+
+    if (vanilla1121_objectType(unit) != OBJECT_TYPE_Unit &&
+        vanilla1121_objectType(unit) != OBJECT_TYPE_Player) {
+        return false;
+    }
+
+    float facing = vanilla1121_unitFacing(unit);
+    if (!std::isfinite(facing)) {
+        return false;
+    }
+
+    rawFacing = normalizedAngle(facing);
+    effectiveFacing = rawFacing;
+
+    if (vanilla1121_objectType(unit) == OBJECT_TYPE_Unit && vanilla1121_unitInCombat(unit) && vanilla1121_unitIsMoving(unit) == false) {
+        uint64_t targetGUID = vanilla1121_unitTargetGUID(unit);
+        if (targetGUID > 0) {
+            uint32_t unitTarget = vanilla1121_getVisiableObject(targetGUID);
+            if (unitTarget > 0 && unitTarget != unit && (unitTarget & 1) == 0) {
+                if (vanilla1121_objectType(unitTarget) == OBJECT_TYPE_Unit ||
+                    vanilla1121_objectType(unitTarget) == OBJECT_TYPE_Player) {
+                    C3Vector pos = vanilla1121_unitPosition(unit);
+                    C3Vector posTarget = vanilla1121_unitPosition(unitTarget);
+                    float dx = posTarget.x - pos.x;
+                    float dy = posTarget.y - pos.y;
+                    if ((dx != 0 || dy != 0) && UnitXP_inSight(reinterpret_cast<void*>(unit), reinterpret_cast<void*>(unitTarget)) > 0) {
+                        effectiveFacing = normalizedAngle(std::atan2(dy, dx));
+                    }
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
+bool UnitXP_facing(const uint64_t guid, float& rawFacing, float& effectiveFacing) {
+    if (guid == 0) {
+        return false;
+    }
+    return UnitXP_facing(reinterpret_cast<void*>(vanilla1121_getVisiableObject(guid)), rawFacing, effectiveFacing);
+}
+
+// unit is a unit token ("target", "raid1"...) or a GUID string ("0xF130...")
+bool UnitXP_facing(const string unit, float& rawFacing, float& effectiveFacing) {
+    uint64_t guid = 0;
+
+    if (unit.empty()) {
+        return false;
+    }
+
+    if (unit.find(u8"0x") != unit.npos) {
+        stringstream ss{ unit };
+        ss >> hex >> guid;
+        if (ss.fail()) {
+            return false;
+        }
+    }
+    else {
+        guid = vanilla1121_unitGUID(unit.data());
+    }
+
+    return UnitXP_facing(guid, rawFacing, effectiveFacing);
+}
+
 
 static int test_camera_inSight(const uint32_t unit) {
     C3Vector pos0 = editCamera_translatedPosition();

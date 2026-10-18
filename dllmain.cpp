@@ -128,6 +128,20 @@ int __fastcall detoured_UnitXP(void* L) {
                 return 1;
             }
         }
+        else if (cmd == "facing" && lua_gettop(L) >= 2) {
+            // UnitXP("facing", unit) -> rawFacing, effectiveFacing (radians, 0 = north, counter-clockwise)
+            // unit: unit token or GUID string. nil when the unit is not visible.
+            float rawFacing = 0, effectiveFacing = 0;
+            if (lua_isstring(L, 2) && UnitXP_facing(string{ lua_tostring(L, 2) }, rawFacing, effectiveFacing)) {
+                lua_pushnumber(L, rawFacing);
+                lua_pushnumber(L, effectiveFacing);
+                return 2;
+            }
+            else {
+                lua_pushnil(L);
+                return 1;
+            }
+        }
         else if (cmd == "onEvent") {
             string subcmd{ lua_tostring(L, 2) };
             if (subcmd == "PLAYER_ENTERING_WORLD") {
