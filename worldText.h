@@ -89,7 +89,6 @@ namespace worldText {
 
         // Additional alpha blending
         double m_alpha;
-        double m_alpha_forHugeFont;
         ID3DXFont* m_fontNormal;
         ID3DXFont* m_fontBig;
         ID3DXFont* m_fontHuge;

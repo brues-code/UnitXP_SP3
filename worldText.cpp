@@ -244,7 +244,6 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_b = b;
     m_a = a;
     m_alpha = 1.0;
-    m_alpha_forHugeFont = 0.0;
     m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
     m_drawFormat = DT_LEFT;
     m_pushStartX = 0;
@@ -260,7 +259,7 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_width = m_rect.right;
 
     m_shadowWeight = 2;
-    m_fontDraw = m_fontNormal;
+    m_fontDraw = fontNormal;
 
     const float uiScale = interfaceScale();
 
@@ -307,23 +306,13 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         if (elapsed < 0.2 * animationFPS) {
             m_fontDraw = m_fontNormal;
             m_drawFormat = DT_CENTER | DT_VCENTER;
-            m_alpha_forHugeFont = 0.0;
             m_alpha = elapsed / (0.2 * animationFPS);
             m_alpha = std::fmax(0.0, m_alpha);
             m_alpha = std::fmin(1.0, m_alpha);
         }
-        /*else if (elapsed < 0.4 * animationFPS) {
-            m_fontDraw = m_fontBig;
-            m_drawFormat = DT_LEFT;
-            m_alpha = 1.0;
-            m_alpha_forHugeFont = 1.0 - (elapsed - 0.2 * animationFPS) / (0.2 * animationFPS);
-            m_alpha_forHugeFont = std::fmax(0.0, m_alpha_forHugeFont);
-            m_alpha_forHugeFont = std::fmin(1.0, m_alpha_forHugeFont);
-        }*/
         else {
             m_fontDraw = m_fontBig;
             m_drawFormat = DT_LEFT;
-            m_alpha_forHugeFont = 0.0;
 
             double fadeOut = m_fadeOutTime * animationFPS;
             if (elapsed > fadeOut) {
@@ -411,11 +400,6 @@ void worldText::Crit::draw() {
 
     m_fontDraw->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
     m_fontDraw->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
-
-    /*if (m_alpha_forHugeFont > 0.0) {
-        m_fontHuge->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha_forHugeFont), 0, 0, 0));
-        m_fontHuge->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha_forHugeFont), m_r, m_g, m_b));
-    }*/
 }
 
 worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device)
