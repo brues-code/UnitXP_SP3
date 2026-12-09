@@ -212,160 +212,54 @@ static C3Vector cameraTranslate(const uint32_t camera, float horizontalDelta, fl
     return result;
 }
 
-static C3Vector nearClipCollisionCheckForHorizontalTranslation(const uint32_t camera, const float horizontalDelta, const C3Vector& noCollisionCameraPosition, const C3Vector& couldCollideCameraPosition) {
-    float nearClip = vanilla1121_getCameraNearClip(camera);
-    C3Vector vecCameraRight = vanilla1121_getCameraRightVector(camera);
-    C3Vector vecCameraForward = vanilla1121_getCameraForwardVector(camera);
-    vectorNormalize(vecCameraRight);
-    vectorNormalize(vecCameraForward);
-    const float fov = vanilla1121_getCameraFoV(camera);
-    const float frontPlaneHalfLength = std::tan(fov / 2.0f) * nearClip;
+// The point p moved by k along d
+static C3Vector along(C3Vector p, const C3Vector& d, float k) {
+    p.x += d.x * k;
+    p.y += d.y * k;
+    p.z += d.z * k;
+    return p;
+}
 
-    bool translatedRightward = true;
-    if (horizontalDelta > 0.0f) {
-        translatedRightward = true;
-    }
-    else {
-        translatedRightward = false;
-    }
-
-    C3Vector vecCheckPosition = couldCollideCameraPosition;
-    vecCheckPosition.x += vecCameraForward.x * nearClip;
-    vecCheckPosition.y += vecCameraForward.y * nearClip;
-    vecCheckPosition.z += vecCameraForward.z * nearClip;
-
-    C3Vector vecOriginalPosition = noCollisionCameraPosition;
-    vecOriginalPosition.x += vecCameraForward.x * nearClip;
-    vecOriginalPosition.y += vecCameraForward.y * nearClip;
-    vecOriginalPosition.z += vecCameraForward.z * nearClip;
-
-    if (translatedRightward) {
-        vecCheckPosition.x += vecCameraRight.x * frontPlaneHalfLength;
-        vecCheckPosition.y += vecCameraRight.y * frontPlaneHalfLength;
-        vecCheckPosition.z += vecCameraRight.z * frontPlaneHalfLength;
-
-        vecOriginalPosition.x += vecCameraRight.x * frontPlaneHalfLength;
-        vecOriginalPosition.y += vecCameraRight.y * frontPlaneHalfLength;
-        vecOriginalPosition.z += vecCameraRight.z * frontPlaneHalfLength;
-    }
-    else {
-        vecCheckPosition.x -= vecCameraRight.x * frontPlaneHalfLength;
-        vecCheckPosition.y -= vecCameraRight.y * frontPlaneHalfLength;
-        vecCheckPosition.z -= vecCameraRight.z * frontPlaneHalfLength;
-
-        vecOriginalPosition.x -= vecCameraRight.x * frontPlaneHalfLength;
-        vecOriginalPosition.y -= vecCameraRight.y * frontPlaneHalfLength;
-        vecOriginalPosition.z -= vecCameraRight.z * frontPlaneHalfLength;
-    }
-
-    // Test the front/near clip plane
+// a with only the components keep has as 1
+static C3Vector keepComponents(const C3Vector& a, const C3Vector& keep) {
     C3Vector result = {};
-    float correction_nearClip = 0.0f;
-    C3Vector intersectPosition = {};
-    float intersectDistance = 1.0f;
-    if (CWorld_Intersect(&vecOriginalPosition, &vecCheckPosition, &intersectPosition, &intersectDistance, vanilla1121_getCameraIntersectFlag())
-        && intersectDistance <= 1.0f && intersectDistance >= 0.0f) {
-        result.x = -((vecCheckPosition.x - vecOriginalPosition.x) * (1.0f - intersectDistance));
-        result.y = -((vecCheckPosition.y - vecOriginalPosition.y) * (1.0f - intersectDistance));
-        result.z = 0.0f;
-
-        // Try to keep distance from the wall, else revert the translation
-        C3Vector vecIntersectDelta = {};
-        vecIntersectDelta.x = (vecCheckPosition.x - vecOriginalPosition.x) * intersectDistance;
-        vecIntersectDelta.y = (vecCheckPosition.y - vecOriginalPosition.y) * intersectDistance;
-        vecIntersectDelta.z = 0.0f;
-        if (vectorLength(vecIntersectDelta) >= keepDistanceFromWall) {
-            C3Vector vecResultUnit = result;
-            vectorNormalize(vecResultUnit);
-
-            result.x += vecResultUnit.x * keepDistanceFromWall;
-            result.y += vecResultUnit.y * keepDistanceFromWall;
-            result.z += vecResultUnit.z * keepDistanceFromWall;
-        }
-        else {
-            result.x = noCollisionCameraPosition.x - couldCollideCameraPosition.x;
-            result.y = noCollisionCameraPosition.y - couldCollideCameraPosition.y;
-            result.z = 0.0f;
-        }
-    }
-
+    result.x = a.x * keep.x;
+    result.y = a.y * keep.y;
+    result.z = a.z * keep.z;
     return result;
 }
 
-static C3Vector nearClipCollisionCheckForVerticalTranslation(const uint32_t camera, const C3Vector& noCollisionCameraPosition, const C3Vector& couldCollideCameraPosition) {
+// The correction that keeps the camera's near clip plane out of a wall after it moved from noCollisionCameraPosition
+// to couldCollideCameraPosition along one of its axes: the right one with the horizontal field of view, or the up one
+// with the vertical. positive says the move went along the axis, and keep has 1 for each component the move changes.
+static C3Vector nearClipCollisionCheck(const uint32_t camera, C3Vector axis, float fov, bool positive, const C3Vector& keep, const C3Vector& noCollisionCameraPosition, const C3Vector& couldCollideCameraPosition) {
     float nearClip = vanilla1121_getCameraNearClip(camera);
-    C3Vector vecCameraUp = vanilla1121_getCameraUpVector(camera);
     C3Vector vecCameraForward = vanilla1121_getCameraForwardVector(camera);
-    vectorNormalize(vecCameraUp);
+    vectorNormalize(axis);
     vectorNormalize(vecCameraForward);
-    const float fov = vanilla1121_getCameraFoV(camera) / vanilla1121_getCameraAspectRatio(camera);
-    const float frontPlaneHalfLength = std::tan(fov / 2.0f) * nearClip;
+    const float frontPlaneHalfLength = std::tan(fov / 2.0f) * nearClip * (positive ? 1.0f : -1.0f);
 
-    bool translatedUpward = true;
-    if (couldCollideCameraPosition.z > noCollisionCameraPosition.z) {
-        translatedUpward = true;
-    }
-    else {
-        translatedUpward = false;
-    }
-
-    C3Vector vecCheckPosition = couldCollideCameraPosition;
-    vecCheckPosition.x += vecCameraForward.x * nearClip;
-    vecCheckPosition.y += vecCameraForward.y * nearClip;
-    vecCheckPosition.z += vecCameraForward.z * nearClip;
-
-    C3Vector vecOriginalPosition = noCollisionCameraPosition;
-    vecOriginalPosition.x += vecCameraForward.x * nearClip;
-    vecOriginalPosition.y += vecCameraForward.y * nearClip;
-    vecOriginalPosition.z += vecCameraForward.z * nearClip;
-
-    if (translatedUpward) {
-        vecCheckPosition.x += vecCameraUp.x * frontPlaneHalfLength;
-        vecCheckPosition.y += vecCameraUp.y * frontPlaneHalfLength;
-        vecCheckPosition.z += vecCameraUp.z * frontPlaneHalfLength;
-
-        vecOriginalPosition.x += vecCameraUp.x * frontPlaneHalfLength;
-        vecOriginalPosition.y += vecCameraUp.y * frontPlaneHalfLength;
-        vecOriginalPosition.z += vecCameraUp.z * frontPlaneHalfLength;
-    }
-    else {
-        vecCheckPosition.x -= vecCameraUp.x * frontPlaneHalfLength;
-        vecCheckPosition.y -= vecCameraUp.y * frontPlaneHalfLength;
-        vecCheckPosition.z -= vecCameraUp.z * frontPlaneHalfLength;
-
-        vecOriginalPosition.x -= vecCameraUp.x * frontPlaneHalfLength;
-        vecOriginalPosition.y -= vecCameraUp.y * frontPlaneHalfLength;
-        vecOriginalPosition.z -= vecCameraUp.z * frontPlaneHalfLength;
-    }
+    // The edge of the near clip plane on the side the camera moved to, before and after the move
+    C3Vector vecCheckPosition = along(along(couldCollideCameraPosition, vecCameraForward, nearClip), axis, frontPlaneHalfLength);
+    C3Vector vecOriginalPosition = along(along(noCollisionCameraPosition, vecCameraForward, nearClip), axis, frontPlaneHalfLength);
 
     // Test the front/near clip plane
     C3Vector result = {};
-    float correction_nearClip = 0.0f;
     C3Vector intersectPosition = {};
     float intersectDistance = 1.0f;
     if (CWorld_Intersect(&vecOriginalPosition, &vecCheckPosition, &intersectPosition, &intersectDistance, vanilla1121_getCameraIntersectFlag())
         && intersectDistance <= 1.0f && intersectDistance >= 0.0f) {
-        result.x = 0.0f;
-        result.y = 0.0f;
-        result.z = -((vecCheckPosition.z - vecOriginalPosition.z) * (1.0f - intersectDistance));
+        const C3Vector move = keepComponents(vectorSubtract(vecCheckPosition, vecOriginalPosition), keep);
+        result = along({}, move, -(1.0f - intersectDistance));
 
         // Try to keep distance from the wall, else revert the translation
-        C3Vector vecIntersectDelta = {};
-        vecIntersectDelta.x = 0.0f;
-        vecIntersectDelta.y = 0.0f;
-        vecIntersectDelta.z = (vecCheckPosition.z - vecOriginalPosition.z) * intersectDistance;
-        if (vectorLength(vecIntersectDelta) >= keepDistanceFromWall) {
+        if (vectorLength(along({}, move, intersectDistance)) >= keepDistanceFromWall) {
             C3Vector vecResultUnit = result;
             vectorNormalize(vecResultUnit);
-
-            result.x += vecResultUnit.x * keepDistanceFromWall;
-            result.y += vecResultUnit.y * keepDistanceFromWall;
-            result.z += vecResultUnit.z * keepDistanceFromWall;
+            result = along(result, vecResultUnit, keepDistanceFromWall);
         }
         else {
-            result.x = 0.0f;
-            result.y = 0.0f;
-            result.z = noCollisionCameraPosition.z - couldCollideCameraPosition.z;
+            result = keepComponents(vectorSubtract(noCollisionCameraPosition, couldCollideCameraPosition), keep);
         }
     }
 
@@ -405,12 +299,12 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
                         lastCameraPitchAddend = cameraPitchAddend;
 
                         if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                            verticalNearClipCorrection = nearClipCollisionCheckForVerticalTranslation(camera, cameraOriginalPosition, cameraTranslatedPosition);
+                            verticalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraUpVector(camera), vanilla1121_getCameraFoV(camera) / vanilla1121_getCameraAspectRatio(camera), cameraTranslatedPosition.z > cameraOriginalPosition.z, { 0.0f, 0.0f, 1.0f }, cameraOriginalPosition, cameraTranslatedPosition);
                         }
                         lastVerticalNearClipCorrection = verticalNearClipCorrection;
 
                         if (std::abs(cameraHorizontalAddend) > fltTolerance) {
-                            horizontalNearClipCorrection = nearClipCollisionCheckForHorizontalTranslation(camera, cameraHorizontalAddend, cameraOriginalPosition, cameraTranslatedPosition);
+                            horizontalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraRightVector(camera), vanilla1121_getCameraFoV(camera), cameraHorizontalAddend > 0.0f, { 1.0f, 1.0f, 0.0f }, cameraOriginalPosition, cameraTranslatedPosition);
                         }
                         lastHorizontalNearClipCorrection = horizontalNearClipCorrection;
 
