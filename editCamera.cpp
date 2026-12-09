@@ -1,4 +1,5 @@
 ﻿#include <Windows.h>
+#include <intrin.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +16,9 @@
 typedef uint32_t(__fastcall* CCAMERA_ONFRAME)(uint32_t unused, uint32_t camera);
 static CCAMERA_ONFRAME p_original_cameraOnFrame = NULL;
 
-// CosineInterpolate 0x5b7bb0: float __stdcall (float a, float b, float t), which smooths the camera's movement
+// CosineInterpolate 0x5b7bb0: float __stdcall (float a, float b, float t). CCamera::UpdateTransitions eases the
+// camera's seven channels (distance, height, yaw, pitch, pivot bias, ground pitch, field of view) through it, and
+// CCamera::Update's call at 0x50efa8 fades the player's model in as the camera closes in.
 typedef float(__stdcall* COSINEINTERPOLATE)(float a, float b, float t);
 static COSINEINTERPOLATE p_original_cosineInterpolate = NULL;
 
@@ -74,20 +77,19 @@ C3Vector editCamera_rotatedForword() {
     return cameraRotatedForwardVector;
 }
 
+// Without organic smoothing the channels jump to their targets; the model's fade keeps its curve
 static float __stdcall detoured_cosineInterpolate(float start, float end, float step) {
-    if (cameraOrganicSmooth) {
+    if (cameraOrganicSmooth || _ReturnAddress() == reinterpret_cast<void*>(0x50efad)) {
         return p_original_cosineInterpolate(start, end, step);
     }
-    else {
-        return end;
-    }
+    return end;
 }
 
 // Vanilla camera point at player's eye. But this height could change as druids shapeshift
 // As https://github.com/allfoxwy/UnitXP_SP3/pull/19
 // KinTheInfinite found a way to know this eye height
 // So that we could pin camera position at a fixed height
-// Return -1.0f for error
+// Return 0.0f without a unit
 static float cameraUnitEyeHeight(const uint32_t camera) {
     float cameraTargetZ = *reinterpret_cast<float*>(camera + 0x17c);
 
