@@ -107,7 +107,7 @@ static uint32_t vanilla1121_unitMovementFlags(uint32_t unit) {
 void* GetContext(void) {
     void* result = p_GetContext();
     if (result == NULL || (reinterpret_cast<uintptr_t>(result) & 1) != 0) {
-        MessageBoxW(NULL, utf8_to_utf16(u8"Somehow, the Lua state is NULL. Game would crash soon.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+        MessageBoxW(NULL, L"Somehow, the Lua state is NULL. Game would crash soon.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
     }
     return result;
 }
@@ -688,7 +688,7 @@ HWND vanilla1121_gameWindow() {
 RECT vanilla1121_gameClientRect() {
     RECT result = {};
     if (GetClientRect(vanilla1121_gameWindow(), &result) == 0) {
-        MessageBoxW(NULL, utf8_to_utf16(u8"Failed to get game client rect.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+        MessageBoxW(NULL, L"Failed to get game client rect.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
         ZeroMemory(&result, sizeof result);
     }
     return result;
@@ -850,7 +850,7 @@ bool retAddressCheck(uintptr_t ret) {
         if (skipMessage == false) {
             std::stringstream ss{};
             ss << "RET address is not in the game but in " << getModuleNameFromAddress(ret) << "\nIt is incompatible with UnitXP SP3.";
-            MessageBoxW(NULL, utf8_to_utf16(ss.str()).data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+            MessageBoxW(NULL, utf8_to_utf16(ss.str()).data(), L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
             skipMessage = true;
         }
         return false;
