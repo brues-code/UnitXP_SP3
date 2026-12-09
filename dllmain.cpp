@@ -64,6 +64,12 @@ static const unordered_map<string, CameraSetting> cameraSettings = {
     { "cameraPitch", { &cameraPitchAddend, 0.0f, 0.3f } },
 };
 
+// A Lua colour component, 0.0 to 1.0, as a byte; 255 out of range
+static uint8_t colorByte(void* L, int index) {
+    const double n = lua_tonumber(L, index) * 255.0;
+    return n >= 0.0 && n < 256.0 ? static_cast<uint8_t>(n) : 255;
+}
+
 static int __fastcall detoured_UnitXP(void* L) {
     if (lua_gettop(L) >= 2) {
         string cmd{ lua_tostring(L, 1) };
@@ -96,13 +102,9 @@ static int __fastcall detoured_UnitXP(void* L) {
             std::string type{ lua_tostring(L,2) };
             std::string text{ lua_tostring(L,3) };
 
-            // Lua color ranges from 0.0 to 1.0
-            double n = lua_tonumber(L, 4) * 255.0;
-            uint8_t r = n >= 0.0 && n < 256.0 ? static_cast<uint8_t>(n) : 255;
-            n = lua_tonumber(L, 5) * 255.0;
-            uint8_t g = n >= 0.0 && n < 256.0 ? static_cast<uint8_t>(n) : 255;
-            n = lua_tonumber(L, 6) * 255.0;
-            uint8_t b = n >= 0.0 && n < 256.0 ? static_cast<uint8_t>(n) : 255;
+            const uint8_t r = colorByte(L, 4);
+            const uint8_t g = colorByte(L, 5);
+            const uint8_t b = colorByte(L, 6);
 
             if (type == "crit") {
                 scene_addCritText(text, r, g, b, 255);
