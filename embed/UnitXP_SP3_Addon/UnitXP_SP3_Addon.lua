@@ -3,7 +3,7 @@
 
     By allfox, and the thankful community
 ]] --
-UnitXP_SP3_Addon = nil; -- It's a SavedVariable, not local
+UnitXP_SP3_Addon = nil; -- The SavedVariable of versions before the UXP_ CVars, read once to move its settings into them
 UnitXP_SP3_Icon = nil; -- It's a SavedVariable, not local
 
 local function UnitXP_SP3_Print(msg)
@@ -63,34 +63,8 @@ local function UnitXP_SP3_playSystemDefaultSound()
     return UnitXP("notify", "systemSound", "SystemDefault");
 end
 
-local function UnitXP_SP3_FPScap(cap)
-    local result = UnitXP("FPScap", cap);
-    UnitXP_SP3_Addon["FPScap"] = result;
-    return UnitXP_SP3_Addon["FPScap"];
-end
-
-local function UnitXP_SP3_backgroundFPScap(cap)
-    local result = UnitXP("backgroundFPScap", cap);
-    UnitXP_SP3_Addon["backgroundFPScap"] = result;
-    return UnitXP_SP3_Addon["backgroundFPScap"];
-end
-
-local function UnitXP_SP3_setTargetingRangeConeFactor(factor)
-    local result = UnitXP("target", "rangeCone", factor);
-    UnitXP_SP3_Addon["targetingRangeConeFactor"] = result;
-    return UnitXP_SP3_Addon["targetingRangeConeFactor"];
-end
-
-local function UnitXP_SP3_setModernNameplateDistance(enable)
-    return UnitXP("modernNameplateDistance", enable);
-end
-
-local function UnitXP_SP3_setHideEXPtext(enable)
-    return UnitXP("hideEXPtext", enable);
-end
-
 function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g, b, displayType, isStaggered)
-    if UnitXP_SP3_Addon["combatTextSP3"] then
+    if GetCVar("UXP_CombatText") == "1" then
         -- Reported by Heallios
         -- Super WoW/API is also hooking CombatText_AddMessage to process the message doing a GUID to name conversion.
         -- However as UnitXP_SP3 would not call underlying function when using its own combat text facility, this conversion would be skipped.
@@ -129,640 +103,324 @@ local function UnitXP_SP3_combatTextSP3_debugText()
     UnitXP_SP3_Print("UnitXP_SP3 floating combat text debug: " .. result);
 end
 
-local function UnitXP_SP3_combatTextSP3(enable)
-    local result, scene_isEnabled = UnitXP("combatTextSP3", enable);
-    if type(result) ~= "boolean" then
-        result = false;
-        UnitXP_SP3_Print(
-            "UnitXP_SP3.dll failed to execute \"combatTextSP3\". You might need to update UnitXP_SP3.dll to support this method.");
-    end
-
-    if type(scene_isEnabled) == "boolean" and scene_isEnabled == false then
-        UnitXP_SP3_combatTextSP3_debugText();
-    end
-
-    return result;
+local function cvarOn(name)
+    return GetCVar(name) == "1";
 end
 
-local function UnitXP_SP3_combatTextSP3_fontSize(size)
-    local result, scene_isEnabled = UnitXP("combatTextSP3", "setFontSize", size);
-    if type(result) ~= "number" then
-        result = 40;
-        UnitXP_SP3_Print(
-            "UnitXP_SP3.dll failed to execute \"combatTextSP3 setFontSize\". You might need to update UnitXP_SP3.dll to support this method.");
-    end
-
-    if type(scene_isEnabled) == "boolean" and scene_isEnabled == false then
-        UnitXP_SP3_combatTextSP3_debugText();
-    end
-
-    UnitXP_SP3_Addon["combatTextSP3_fontSize"] = result;
-    return UnitXP_SP3_Addon["combatTextSP3_fontSize"];
-end
-
-local function UnitXP_SP3_combatTextSP3_fontName(name)
-    local result, scene_isEnabled = UnitXP("combatTextSP3", "setFontName", name);
-    if type(result) ~= "string" then
-        result = "Cambria";
-        UnitXP_SP3_Print(
-            "UnitXP_SP3.dll failed to execute \"combatTextSP3 setFontName\". You might need to update UnitXP_SP3.dll to support this method.");
-    end
-
-    if type(scene_isEnabled) == "boolean" and scene_isEnabled == false then
-        UnitXP_SP3_combatTextSP3_debugText();
-    end
-
-    UnitXP_SP3_Addon["combatTextSP3_fontName"] = result;
-    return UnitXP_SP3_Addon["combatTextSP3_fontName"];
-end
-
-local function UnitXP_SP3_combatTextSP3_critStyle(style)
-    return UnitXP("combatTextSP3", "setCritStyle", style);
-end
-
-local function UnitXP_SP3_combatTextSP3_nameplateHeight(size)
-    local result, scene_isEnabled = UnitXP("combatTextSP3", "setNameplateHeight", size);
-    if type(result) ~= "number" then
-        result = 55;
-        UnitXP_SP3_Print(
-            "UnitXP_SP3.dll failed to execute \"combatTextSP3 setNameplateHeight\". You might need to update UnitXP_SP3.dll to support this method.");
-    end
-
-    if type(scene_isEnabled) == "boolean" and scene_isEnabled == false then
-        UnitXP_SP3_combatTextSP3_debugText();
-    end
-
-    UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"] = result;
-    return UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"];
-end
-
-local function UnitXP_SP3_setPrioritizeTargetNameplate(enable)
-    return UnitXP("prioritizeTargetNameplate", enable);
-end
-
-local function UnitXP_SP3_setPrioritizeMarkedNameplate(enable)
-    return UnitXP("prioritizeMarkedNameplate", enable);
-end
-
-local function UnitXP_SP3_setNameplateCombatFilter(enable)
-    return UnitXP("nameplateCombatFilter", enable);
-end
-
-local function UnitXP_SP3_setHideCritterNameplate(enable)
-    return UnitXP("hideCritterNameplate", enable);
-end
-
-local function UnitXP_SP3_setShowInCombatNameplatesNearPlayer(enable)
-    return UnitXP("showInCombatNameplatesNearPlayer", enable);
-end
-
-local function UnitXP_SP3_setWeatherAlwaysClear(enable)
-    local subcmd;
-    if enable == "enable" then
-        subcmd = "disableRain";
+local function setCVarOn(name, on)
+    if on then
+        SetCVar(name, "1");
     else
-        subcmd = "enableRain";
+        SetCVar(name, "0");
     end
-    return UnitXP("weatherAlwaysClear", subcmd);
 end
 
-local function UnitXP_SP3_screenshotQuality(perfect)
-    return UnitXP("screenshot", perfect);
+-- Each checkbox, by its name after xpsp3_checkButton_, and the CVar it switches
+local checkboxSettings = {
+    modernNameplate = "UXP_ModernNameplateDistance",
+    prioritizeTargetNameplate = "UXP_PrioritizeTargetNameplate",
+    prioritizeMarkedNameplate = "UXP_PrioritizeMarkedNameplate",
+    nameplateCombatFilter = "UXP_NameplateCombatFilter",
+    hideCritterNameplate = "UXP_HideCritterNameplate",
+    showInCombatNameplatesNearPlayer = "UXP_ShowInCombatNameplatesNearPlayer",
+    notify_flashTaskbarIcon = "UXP_NotifyFlash",
+    notify_playSystemDefaultSound = "UXP_NotifySound",
+    perfectScreenshot = "UXP_PerfectScreenshot",
+    cameraPinHeight = "UXP_CameraPinHeight",
+    cameraOrganicSmooth = "UXP_CameraOrganicSmooth",
+    weatherAlwaysClear = "UXP_WeatherNoRain",
+    hideEXPtext = "UXP_HideEXPText",
+    combatTextSP3 = "UXP_CombatText",
+    wowStyleCrit = "UXP_WowStyleCrit"
+};
+
+-- Each edit box, by its name after xpsp3_editBox_, and the CVar it sets
+local editBoxSettings = {
+    FPScap = "UXP_FPSCap",
+    backgroundFPScap = "UXP_BackgroundFPSCap",
+    combatTextSP3_fontSize = "UXP_CombatTextFontSize",
+    combatTextSP3_nameplateHeight = "UXP_CombatTextHeight",
+    combatTextSP3_fontName = "UXP_CombatTextFont"
+};
+
+-- The options shown only while Anti-aliased Combat Text is on
+local combatTextWidgets = {"xpsp3_editBox_combatTextSP3_fontSize", "xpsp3_editBox_combatTextSP3_nameplateHeight",
+                           "xpsp3_editBox_combatTextSP3_fontName", "xpsp3_fontString_combatTextSP3_fontSize",
+                           "xpsp3_fontString_combatTextSP3_nameplateHeight", "xpsp3_fontString_combatTextSP3_fontName",
+                           "xpsp3_checkButton_wowStyleCrit"};
+
+-- The events the taskbar flash and the sound notify on
+local notifyEvents = {"PLAYER_REGEN_DISABLED", "CHAT_MSG_WHISPER", "CHAT_MSG_RAID_WARNING", "TRADE_SHOW",
+                      "PARTY_INVITE_REQUEST", "READY_CHECK", "GUILD_INVITE_REQUEST", "UPDATE_BATTLEFIELD_STATUS",
+                      "PARTY_MEMBERS_CHANGED", "CHAT_MSG_ADDON" -- For LFT
+};
+local isNotifyEvent = {};
+for _, ev in ipairs(notifyEvents) do
+    isNotifyEvent[ev] = true;
 end
 
-local function UnitXP_SP3_setCameraPinHeight(enable)
-    return UnitXP("cameraPinHeight", enable);
+-- Moves the settings of versions before the UXP_ CVars into the CVars, once, and forgets them
+local function UnitXP_SP3_migrateSettings()
+    local old = UnitXP_SP3_Addon;
+    if type(old) ~= "table" then
+        return;
+    end
+
+    local switches = {
+        modernNameplateDistance = "UXP_ModernNameplateDistance",
+        prioritizeTargetNameplate = "UXP_PrioritizeTargetNameplate",
+        prioritizeMarkedNameplate = "UXP_PrioritizeMarkedNameplate",
+        nameplateCombatFilter = "UXP_NameplateCombatFilter",
+        hideCritterNameplate = "UXP_HideCritterNameplate",
+        showInCombatNameplatesNearPlayer = "UXP_ShowInCombatNameplatesNearPlayer",
+        cameraPinHeight = "UXP_CameraPinHeight",
+        cameraOrganicSmooth = "UXP_CameraOrganicSmooth",
+        weatherAlwaysClear = "UXP_WeatherNoRain",
+        hideEXPtext = "UXP_HideEXPText",
+        perfectScreenshot = "UXP_PerfectScreenshot",
+        combatTextSP3 = "UXP_CombatText",
+        combatTextSP3_wowStyleCrit = "UXP_WowStyleCrit"
+    };
+    for key, cvar in pairs(switches) do
+        if type(old[key]) == "boolean" then
+            setCVarOn(cvar, old[key]);
+        end
+    end
+
+    local values = {
+        FPScap = "UXP_FPSCap",
+        backgroundFPScap = "UXP_BackgroundFPSCap",
+        targetingRangeConeFactor = "UXP_TargetRangeCone",
+        cameraHeight = "UXP_CameraVerticalDisplacement",
+        cameraHorizontalDisplacement = "UXP_CameraHorizontalDisplacement",
+        cameraPitch = "UXP_CameraPitch",
+        combatTextSP3_fontSize = "UXP_CombatTextFontSize",
+        combatTextSP3_nameplateHeight = "UXP_CombatTextHeight",
+        combatTextSP3_fontName = "UXP_CombatTextFont"
+    };
+    for key, cvar in pairs(values) do
+        if type(old[key]) == "number" or type(old[key]) == "string" then
+            SetCVar(cvar, tostring(old[key]));
+        end
+    end
+
+    -- Each notification kept a switch per event; any one on turns it on
+    local notifications = {
+        notify_flashTaskbarIcon = "UXP_NotifyFlash",
+        notify_playSystemDefaultSound = "UXP_NotifySound"
+    };
+    for key, cvar in pairs(notifications) do
+        if type(old[key]) == "table" then
+            local on = false;
+            for _, v in pairs(old[key]) do
+                on = on or v == true;
+            end
+            setCVarOn(cvar, on);
+        end
+    end
+
+    UnitXP_SP3_Addon = nil;
 end
 
-local function UnitXP_SP3_setCameraOrganicSmooth(enable)
-    return UnitXP("cameraOrganicSmooth", enable);
+local function UnitXP_SP3_registerNotifyEvents()
+    local on = cvarOn("UXP_NotifyFlash") or cvarOn("UXP_NotifySound");
+    for _, ev in ipairs(notifyEvents) do
+        if on then
+            xpsp3Frame:RegisterEvent(ev);
+        else
+            xpsp3Frame:UnregisterEvent(ev);
+        end
+    end
 end
 
-local function UnitXP_SP3_setCameraHeight(value)
-    local result = UnitXP("cameraVerticalDisplacement", "set", value);
-    UnitXP_SP3_Addon["cameraHeight"] = result;
-    return UnitXP_SP3_Addon["cameraHeight"];
+-- Shows every setting in the window as its CVar holds it
+local function UnitXP_SP3_refreshWindow()
+    xpsp3_checkButton_minimapButton:SetChecked(not UnitXP_SP3_Icon.hide);
+
+    for key, cvar in pairs(checkboxSettings) do
+        getglobal("xpsp3_checkButton_" .. key):SetChecked(cvarOn(cvar));
+    end
+    for key, cvar in pairs(editBoxSettings) do
+        getglobal("xpsp3_editBox_" .. key):SetText(GetCVar(cvar));
+    end
+
+    local combatText = cvarOn("UXP_CombatText");
+    for _, name in ipairs(combatTextWidgets) do
+        if combatText then
+            getglobal(name):Show();
+        else
+            getglobal(name):Hide();
+        end
+    end
 end
 
-local function UnitXP_SP3_setCameraPitch(value)
-    local result = UnitXP("cameraPitch", "set", value);
-    UnitXP_SP3_Addon["cameraPitch"] = result;
-    return UnitXP_SP3_Addon["cameraPitch"];
-end
-
-local function UnitXP_SP3_setCameraHorizontalDisplacement(value)
-    local result = UnitXP("cameraHorizontalDisplacement", "set", value);
-    UnitXP_SP3_Addon["cameraHorizontalDisplacement"] = result;
-    return UnitXP_SP3_Addon["cameraHorizontalDisplacement"];
+-- Steps a camera offset through its command, which keeps it in its range
+local function UnitXP_SP3_stepCamera(command, cvar, step)
+    return UnitXP(command, "set", tonumber(GetCVar(cvar)) + step);
 end
 
 function UnitXP_SP3_resetCamera()
-    UnitXP_SP3_setCameraHorizontalDisplacement(0);
-    UnitXP_SP3_setCameraHeight(0);
-    UnitXP_SP3_setCameraPitch(0);
+    UnitXP("cameraHorizontalDisplacement", "set", 0);
+    UnitXP("cameraVerticalDisplacement", "set", 0);
+    UnitXP("cameraPitch", "set", 0);
     return 0;
 end
 
 function UnitXP_SP3_leftPlayer()
-    return UnitXP_SP3_setCameraHorizontalDisplacement(UnitXP_SP3_Addon["cameraHorizontalDisplacement"] + 0.11);
+    return UnitXP_SP3_stepCamera("cameraHorizontalDisplacement", "UXP_CameraHorizontalDisplacement", 0.11);
 end
 
 function UnitXP_SP3_rightPlayer()
-    return UnitXP_SP3_setCameraHorizontalDisplacement(UnitXP_SP3_Addon["cameraHorizontalDisplacement"] - 0.11);
+    return UnitXP_SP3_stepCamera("cameraHorizontalDisplacement", "UXP_CameraHorizontalDisplacement", -0.11);
 end
 
 function UnitXP_SP3_raiseCameraHeight()
-    return UnitXP_SP3_setCameraHeight(UnitXP_SP3_Addon["cameraHeight"] + 0.11);
+    return UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", 0.11);
 end
 
 function UnitXP_SP3_lowerCameraHeight()
-    return UnitXP_SP3_setCameraHeight(UnitXP_SP3_Addon["cameraHeight"] - 0.11);
+    return UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", -0.11);
 end
 
 function UnitXP_SP3_cameraPitchUp()
-    return UnitXP_SP3_setCameraPitch(UnitXP_SP3_Addon["cameraPitch"] + 0.011);
+    return UnitXP_SP3_stepCamera("cameraPitch", "UXP_CameraPitch", 0.011);
 end
 
 function UnitXP_SP3_cameraPitchDown()
-    return UnitXP_SP3_setCameraPitch(UnitXP_SP3_Addon["cameraPitch"] - 0.011);
-end
-
-local function UnitXP_SP3_reloadConfig()
-    UnitXP_SP3_FPScap(UnitXP_SP3_Addon["FPScap"]);
-    xpsp3_editBox_FPScap:SetNumber(UnitXP_SP3_Addon["FPScap"]);
-
-    UnitXP_SP3_backgroundFPScap(UnitXP_SP3_Addon["backgroundFPScap"]);
-    xpsp3_editBox_backgroundFPScap:SetNumber(UnitXP_SP3_Addon["backgroundFPScap"]);
-
-    UnitXP_SP3_setTargetingRangeConeFactor(UnitXP_SP3_Addon["targetingRangeConeFactor"]);
-
-    UnitXP_SP3_setCameraHeight(UnitXP_SP3_Addon["cameraHeight"]);
-    UnitXP_SP3_setCameraPitch(UnitXP_SP3_Addon["cameraPitch"]);
-    UnitXP_SP3_setCameraHorizontalDisplacement(UnitXP_SP3_Addon["cameraHorizontalDisplacement"]);
-
-    if UnitXP_SP3_Icon.hide then
-        xpsp3_checkButton_minimapButton:SetChecked(false);
-    else
-        xpsp3_checkButton_minimapButton:SetChecked(true);
-    end
-
-    if UnitXP_SP3_Addon["modernNameplateDistance"] then
-        UnitXP_SP3_setModernNameplateDistance("enable");
-        xpsp3_checkButton_modernNameplate:SetChecked(true);
-    else
-        UnitXP_SP3_setModernNameplateDistance("disable");
-        xpsp3_checkButton_modernNameplate:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["combatTextSP3"] then
-        UnitXP_SP3_combatTextSP3("enable");
-        xpsp3_checkButton_combatTextSP3:SetChecked(true);
-        xpsp3_editBox_combatTextSP3_fontSize:Show();
-        xpsp3_editBox_combatTextSP3_nameplateHeight:Show();
-        xpsp3_editBox_combatTextSP3_fontName:Show();
-        xpsp3_fontString_combatTextSP3_fontSize:Show();
-        xpsp3_fontString_combatTextSP3_nameplateHeight:Show();
-        xpsp3_fontString_combatTextSP3_fontName:Show();
-        xpsp3_checkButton_wowStyleCrit:Show();
-
-        UnitXP_SP3_combatTextSP3_fontSize(UnitXP_SP3_Addon["combatTextSP3_fontSize"]);
-        xpsp3_editBox_combatTextSP3_fontSize:SetNumber(UnitXP_SP3_Addon["combatTextSP3_fontSize"]);
-
-        UnitXP_SP3_combatTextSP3_nameplateHeight(UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"]);
-        xpsp3_editBox_combatTextSP3_nameplateHeight:SetNumber(UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"]);
-
-        UnitXP_SP3_combatTextSP3_fontName(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
-        xpsp3_editBox_combatTextSP3_fontName:SetText(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
-
-        if UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] then
-            UnitXP_SP3_combatTextSP3_critStyle("wow");
-            xpsp3_checkButton_wowStyleCrit:SetChecked(true);
-        else
-            UnitXP_SP3_combatTextSP3_critStyle("classic");
-            xpsp3_checkButton_wowStyleCrit:SetChecked(false);
-        end
-    else
-        UnitXP_SP3_combatTextSP3("disable");
-        xpsp3_checkButton_combatTextSP3:SetChecked(false);
-        xpsp3_editBox_combatTextSP3_fontSize:Hide();
-        xpsp3_editBox_combatTextSP3_nameplateHeight:Hide();
-        xpsp3_editBox_combatTextSP3_fontName:Hide();
-        xpsp3_fontString_combatTextSP3_fontSize:Hide();
-        xpsp3_fontString_combatTextSP3_nameplateHeight:Hide();
-        xpsp3_fontString_combatTextSP3_fontName:Hide();
-        xpsp3_checkButton_wowStyleCrit:Hide();
-    end
-
-    if UnitXP_SP3_Addon["hideEXPtext"] then
-        UnitXP_SP3_setHideEXPtext("enable");
-        xpsp3_checkButton_hideEXPtext:SetChecked(true);
-    else
-        UnitXP_SP3_setHideEXPtext("disable");
-        xpsp3_checkButton_hideEXPtext:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["cameraPinHeight"] then
-        UnitXP_SP3_setCameraPinHeight("enable");
-        xpsp3_checkButton_cameraPinHeight:SetChecked(true);
-    else
-        UnitXP_SP3_setCameraPinHeight("disable");
-        xpsp3_checkButton_cameraPinHeight:SetChecked(false);
-    end
-
-    -- On unless switched off, so saved settings from before this option keep the smoothing
-    if UnitXP_SP3_Addon["cameraOrganicSmooth"] ~= false then
-        UnitXP_SP3_setCameraOrganicSmooth("enable");
-        xpsp3_checkButton_cameraOrganicSmooth:SetChecked(true);
-    else
-        UnitXP_SP3_setCameraOrganicSmooth("disable");
-        xpsp3_checkButton_cameraOrganicSmooth:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["prioritizeTargetNameplate"] then
-        UnitXP_SP3_setPrioritizeTargetNameplate("enable");
-        xpsp3_checkButton_prioritizeTargetNameplate:SetChecked(true);
-    else
-        UnitXP_SP3_setPrioritizeTargetNameplate("disable");
-        xpsp3_checkButton_prioritizeTargetNameplate:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["prioritizeMarkedNameplate"] then
-        UnitXP_SP3_setPrioritizeMarkedNameplate("enable");
-        xpsp3_checkButton_prioritizeMarkedNameplate:SetChecked(true);
-    else
-        UnitXP_SP3_setPrioritizeMarkedNameplate("disable");
-        xpsp3_checkButton_prioritizeMarkedNameplate:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["nameplateCombatFilter"] then
-        UnitXP_SP3_setNameplateCombatFilter("enable");
-        xpsp3_checkButton_nameplateCombatFilter:SetChecked(true);
-    else
-        UnitXP_SP3_setNameplateCombatFilter("disable");
-        xpsp3_checkButton_nameplateCombatFilter:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["hideCritterNameplate"] then
-        UnitXP_SP3_setHideCritterNameplate("enable");
-        xpsp3_checkButton_hideCritterNameplate:SetChecked(true);
-    else
-        UnitXP_SP3_setHideCritterNameplate("disable");
-        xpsp3_checkButton_hideCritterNameplate:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["showInCombatNameplatesNearPlayer"] then
-        UnitXP_SP3_setShowInCombatNameplatesNearPlayer("enable");
-        xpsp3_checkButton_showInCombatNameplatesNearPlayer:SetChecked(true);
-    else
-        UnitXP_SP3_setShowInCombatNameplatesNearPlayer("disable");
-        xpsp3_checkButton_showInCombatNameplatesNearPlayer:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["weatherAlwaysClear"] then
-        UnitXP_SP3_setWeatherAlwaysClear("enable");
-        xpsp3_checkButton_weatherAlwaysClear:SetChecked(true);
-    else
-        UnitXP_SP3_setWeatherAlwaysClear("disable");
-        xpsp3_checkButton_weatherAlwaysClear:SetChecked(false);
-    end
-
-    if UnitXP_SP3_Addon["perfectScreenshot"] then
-        UnitXP_SP3_screenshotQuality("perfect");
-        xpsp3_checkButton_perfectScreenshot:SetChecked(true);
-    else
-        UnitXP_SP3_screenshotQuality("good");
-        xpsp3_checkButton_perfectScreenshot:SetChecked(false);
-    end
-
-    for ev, v in pairs(UnitXP_SP3_Addon["notify_flashTaskbarIcon"]) do
-        xpsp3Frame:UnregisterEvent(ev);
-    end
-    for ev, v in pairs(UnitXP_SP3_Addon["notify_playSystemDefaultSound"]) do
-        xpsp3Frame:UnregisterEvent(ev);
-    end
-
-    for ev, v in pairs(UnitXP_SP3_Addon["notify_flashTaskbarIcon"]) do
-        if v == true then
-            xpsp3Frame:RegisterEvent(ev);
-            xpsp3_checkButton_notify_flashTaskbarIcon:SetChecked(true);
-        else
-            xpsp3_checkButton_notify_flashTaskbarIcon:SetChecked(false);
-        end
-    end
-    for ev, v in pairs(UnitXP_SP3_Addon["notify_playSystemDefaultSound"]) do
-        if v == true then
-            xpsp3Frame:RegisterEvent(ev);
-            xpsp3_checkButton_notify_playSystemDefaultSound:SetChecked(true);
-        else
-            xpsp3_checkButton_notify_playSystemDefaultSound:SetChecked(false);
-        end
-    end
-
+    return UnitXP_SP3_stepCamera("cameraPitch", "UXP_CameraPitch", -0.011);
 end
 
 function UnitXP_SP3_UI_OnClick(widget)
     if widget == nil or string.find(widget:GetName(), "xpsp3") == nil then
         return
     end
+    local name = widget:GetName();
 
-    xpsp3_editBox_FPScap:ClearFocus();
-    xpsp3_editBox_backgroundFPScap:ClearFocus();
-    xpsp3_editBox_combatTextSP3_fontSize:ClearFocus();
-    xpsp3_editBox_combatTextSP3_nameplateHeight:ClearFocus();
-    xpsp3_editBox_combatTextSP3_fontName:ClearFocus();
+    for key in pairs(editBoxSettings) do
+        getglobal("xpsp3_editBox_" .. key):ClearFocus();
+    end
 
-    if string.find(widget:GetName(), "_editBox_") then
+    -- A value outside its setting's range is refused, and the box shows the setting again
+    local _, _, editBox = string.find(name, "^xpsp3_editBox_(.+)$");
+    if editBox and editBoxSettings[editBox] then
         PlaySound("igMainMenuContinue");
-        if string.find(widget:GetName(), "_FPScap") then
-            UnitXP_SP3_FPScap(widget:GetNumber());
-        end
-        if string.find(widget:GetName(), "_backgroundFPScap") then
-            UnitXP_SP3_backgroundFPScap(widget:GetNumber());
-        end
-        if string.find(widget:GetName(), "_combatTextSP3_fontSize") then
-            UnitXP_SP3_combatTextSP3_fontSize(widget:GetNumber());
-        end
-        if string.find(widget:GetName(), "_combatTextSP3_nameplateHeight") then
-            UnitXP_SP3_combatTextSP3_nameplateHeight(widget:GetNumber());
-        end
-        if string.find(widget:GetName(), "_combatTextSP3_fontName") then
-            UnitXP_SP3_combatTextSP3_fontName(widget:GetText());
+        if editBox == "combatTextSP3_fontName" then
+            SetCVar(editBoxSettings[editBox], widget:GetText());
+        else
+            SetCVar(editBoxSettings[editBox], tostring(widget:GetNumber()));
         end
     end
 
-    if string.find(widget:GetName(), "_button_") then
+    if string.find(name, "_button_") then
         PlaySound("igMainMenuContinue");
-        if string.find(widget:GetName(), "_cameraHeight_raise") then
+        if string.find(name, "_cameraHeight_raise") then
             UnitXP_SP3_raiseCameraHeight();
         end
-        if string.find(widget:GetName(), "_cameraHeight_lower") then
+        if string.find(name, "_cameraHeight_lower") then
             UnitXP_SP3_lowerCameraHeight();
         end
-        if string.find(widget:GetName(), "_cameraPitch_up") then
+        if string.find(name, "_cameraPitch_up") then
             UnitXP_SP3_cameraPitchUp();
         end
-        if string.find(widget:GetName(), "_cameraPitch_down") then
+        if string.find(name, "_cameraPitch_down") then
             UnitXP_SP3_cameraPitchDown();
         end
-        if string.find(widget:GetName(), "_cameraHorizontalDisplacement_leftPlayer") then
+        if string.find(name, "_cameraHorizontalDisplacement_leftPlayer") then
             UnitXP_SP3_leftPlayer();
         end
-        if string.find(widget:GetName(), "_cameraHorizontalDisplacement_rightPlayer") then
+        if string.find(name, "_cameraHorizontalDisplacement_rightPlayer") then
             UnitXP_SP3_rightPlayer();
         end
     end
 
-    if string.find(widget:GetName(), "_buttonCancel_") then
+    if string.find(name, "_buttonCancel_") then
         PlaySound("gsTitleOptionExit");
-        if string.find(widget:GetName(), "_close") then
+        if string.find(name, "_close") then
             xpsp3Frame:Hide();
         end
-        if string.find(widget:GetName(), "_resetCamera") then
+        if string.find(name, "_resetCamera") then
             UnitXP_SP3_resetCamera();
         end
     end
 
-    if string.find(widget:GetName(), "_checkButton_") then
+    local _, _, checkbox = string.find(name, "^xpsp3_checkButton_(.+)$");
+    if checkbox then
         if widget:GetChecked() then
             PlaySound("igMainMenuOptionCheckBoxOn");
         else
             PlaySound("igMainMenuOptionCheckBoxOff");
         end
 
-        if string.find(widget:GetName(), "_minimapButton") then
+        if checkbox == "minimapButton" then
             UnitXP_SP3_Icon.hide = not widget:GetChecked();
             libIcon:Refresh("UnitXP SP3 icon", UnitXP_SP3_Icon);
+        elseif checkboxSettings[checkbox] then
+            setCVarOn(checkboxSettings[checkbox], widget:GetChecked());
         end
 
-        if string.find(widget:GetName(), "_modernNameplate") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["modernNameplateDistance"] = true;
-            else
-                UnitXP_SP3_Addon["modernNameplateDistance"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_combatTextSP3") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["combatTextSP3"] = true;
-            else
-                UnitXP_SP3_Addon["combatTextSP3"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_wowStyleCrit") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] = true;
-            else
-                UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_hideEXPtext") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["hideEXPtext"] = true;
-            else
-                UnitXP_SP3_Addon["hideEXPtext"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_cameraPinHeight") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["cameraPinHeight"] = true;
-            else
-                UnitXP_SP3_Addon["cameraPinHeight"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_cameraOrganicSmooth") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["cameraOrganicSmooth"] = true;
-            else
-                UnitXP_SP3_Addon["cameraOrganicSmooth"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_prioritizeTargetNameplate") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["prioritizeTargetNameplate"] = true;
-            else
-                UnitXP_SP3_Addon["prioritizeTargetNameplate"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_prioritizeMarkedNameplate") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["prioritizeMarkedNameplate"] = true;
-            else
-                UnitXP_SP3_Addon["prioritizeMarkedNameplate"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_nameplateCombatFilter") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["nameplateCombatFilter"] = true;
-            else
-                UnitXP_SP3_Addon["nameplateCombatFilter"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_weatherAlwaysClear") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["weatherAlwaysClear"] = true;
-            else
-                UnitXP_SP3_Addon["weatherAlwaysClear"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_perfectScreenshot") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["perfectScreenshot"] = true;
-            else
-                UnitXP_SP3_Addon["perfectScreenshot"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_showInCombatNameplatesNearPlayer") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["showInCombatNameplatesNearPlayer"] = true;
-            else
-                UnitXP_SP3_Addon["showInCombatNameplatesNearPlayer"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_hideCritterNameplate") then
-            if widget:GetChecked() then
-                UnitXP_SP3_Addon["hideCritterNameplate"] = true;
-            else
-                UnitXP_SP3_Addon["hideCritterNameplate"] = false;
-            end
-        end
-
-        if string.find(widget:GetName(), "_notify_flashTaskbarIcon") then
-            for ev, v in pairs(UnitXP_SP3_Addon["notify_flashTaskbarIcon"]) do
-                if widget:GetChecked() then
-                    UnitXP_SP3_Addon["notify_flashTaskbarIcon"][ev] = true;
-                else
-                    UnitXP_SP3_Addon["notify_flashTaskbarIcon"][ev] = false;
-                end
-            end
-        end
-
-        if string.find(widget:GetName(), "_notify_playSystemDefaultSound") then
-            for ev, v in pairs(UnitXP_SP3_Addon["notify_playSystemDefaultSound"]) do
-                if widget:GetChecked() then
-                    UnitXP_SP3_Addon["notify_playSystemDefaultSound"][ev] = true;
-                else
-                    UnitXP_SP3_Addon["notify_playSystemDefaultSound"][ev] = false;
-                end
+        if checkbox == "combatTextSP3" and widget:GetChecked() then
+            local _, sceneEnabled = UnitXP("combatTextSP3", "debugText");
+            if sceneEnabled == false then
+                UnitXP_SP3_combatTextSP3_debugText();
             end
         end
     end
 
-    UnitXP_SP3_reloadConfig();
+    UnitXP_SP3_registerNotifyEvents();
+    UnitXP_SP3_refreshWindow();
+end
+
+local function UnitXP_SP3_toggleSetting(cvar)
+    setCVarOn(cvar, not cvarOn(cvar));
+    UnitXP_SP3_refreshWindow();
 end
 
 function UnitXP_SP3_toggleModernNameplateDistance()
-    UnitXP_SP3_Addon["modernNameplateDistance"] = not UnitXP_SP3_Addon["modernNameplateDistance"];
-    UnitXP_SP3_reloadConfig();
+    UnitXP_SP3_toggleSetting("UXP_ModernNameplateDistance");
 end
 
 function UnitXP_SP3_togglePrioritizeTargetNameplate()
-    UnitXP_SP3_Addon["prioritizeTargetNameplate"] = not UnitXP_SP3_Addon["prioritizeTargetNameplate"];
-    UnitXP_SP3_reloadConfig();
+    UnitXP_SP3_toggleSetting("UXP_PrioritizeTargetNameplate");
 end
 
 function UnitXP_SP3_togglePrioritizeMarkedNameplate()
-    UnitXP_SP3_Addon["prioritizeMarkedNameplate"] = not UnitXP_SP3_Addon["prioritizeMarkedNameplate"];
-    UnitXP_SP3_reloadConfig();
+    UnitXP_SP3_toggleSetting("UXP_PrioritizeMarkedNameplate");
 end
 
 -- Recording party members from previous PARTY_MEMBERS_CHANGED events so that we can verify if the party just became full
 local lastRecordedPartyMembers = 0
 
-local function checkEvent(listenedEvents, actionFunction)
-    if listenedEvents[event] then
-        if event == "PARTY_MEMBERS_CHANGED" then
-            -- Party full
-            if GetNumRaidMembers() == 0 and GetNumPartyMembers() == 4 and lastRecordedPartyMembers ~= 4 then
-                actionFunction();
-            end
-        elseif event == "UPDATE_BATTLEFIELD_STATUS" then
-            for i = 1, MAX_BATTLEFIELD_QUEUES do
-                local s = GetBattlefieldStatus(i);
-                -- Battlefield is ready
-                if s == "confirm" then
-                    actionFunction();
-                    break
-                end
-            end
-        elseif event == "CHAT_MSG_ADDON" then
-            if arg1 == (LFT_ADDON_PREFIX or "TW_LFG") then
-                if string.find(arg2, "S2C_OFFER_NEW") or string.find(arg2, "S2C_ROLECHECK_START") or
-                    string.find(arg2, "S2C_QUEUE_LEFT") then
-                    -- LFT found group or role check start or somehow player left queue
-                    actionFunction();
-                end
-            end
-        else
+local function checkEvent(actionFunction)
+    if event == "PARTY_MEMBERS_CHANGED" then
+        -- Party full
+        if GetNumRaidMembers() == 0 and GetNumPartyMembers() == 4 and lastRecordedPartyMembers ~= 4 then
             actionFunction();
         end
+    elseif event == "UPDATE_BATTLEFIELD_STATUS" then
+        for i = 1, MAX_BATTLEFIELD_QUEUES do
+            local s = GetBattlefieldStatus(i);
+            -- Battlefield is ready
+            if s == "confirm" then
+                actionFunction();
+                break
+            end
+        end
+    elseif event == "CHAT_MSG_ADDON" then
+        if arg1 == (LFT_ADDON_PREFIX or "TW_LFG") then
+            if string.find(arg2, "S2C_OFFER_NEW") or string.find(arg2, "S2C_ROLECHECK_START") or
+                string.find(arg2, "S2C_QUEUE_LEFT") then
+                -- LFT found group or role check start or somehow player left queue
+                actionFunction();
+            end
+        end
+    else
+        actionFunction();
     end
 end
 
 function UnitXP_SP3_OnEvent(event)
     if event == "ADDON_LOADED" and arg1 == "UnitXP_SP3_Addon" then
-        local dataVersion = 34;
-        if UnitXP_SP3_Addon == nil or UnitXP_SP3_Addon["dataVersion"] ~= dataVersion then
-            UnitXP_SP3_Addon = {};
-            UnitXP_SP3_Addon["dataVersion"] = dataVersion;
-            UnitXP_SP3_Addon["targetRangeConeFactor"] = 2.2;
-            UnitXP_SP3_Addon["cameraHeight"] = 0.0;
-            UnitXP_SP3_Addon["cameraPitch"] = 0.0;
-            UnitXP_SP3_Addon["cameraHorizontalDisplacement"] = 0.0;
-            UnitXP_SP3_Addon["cameraPinHeight"] = false;
-            UnitXP_SP3_Addon["cameraOrganicSmooth"] = true;
-            UnitXP_SP3_Addon["modernNameplateDistance"] = true;
-            UnitXP_SP3_Addon["prioritizeTargetNameplate"] = false;
-            UnitXP_SP3_Addon["prioritizeMarkedNameplate"] = false;
-            UnitXP_SP3_Addon["nameplateCombatFilter"] = false;
-            UnitXP_SP3_Addon["showInCombatNameplatesNearPlayer"] = false;
-            UnitXP_SP3_Addon["FPScap"] = 0;
-            UnitXP_SP3_Addon["backgroundFPScap"] = 60;
-            UnitXP_SP3_Addon["weatherAlwaysClear"] = false;
-            UnitXP_SP3_Addon["hideCritterNameplate"] = true;
-            UnitXP_SP3_Addon["combatTextSP3"] = false;
-            UnitXP_SP3_Addon["combatTextSP3_fontSize"] = 40;
-            UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"] = 55;
-            UnitXP_SP3_Addon["combatTextSP3_fontName"] = "Cambria";
-            UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] = false;
-            UnitXP_SP3_Addon["hideEXPtext"] = false;
-            UnitXP_SP3_Addon["perfectScreenshot"] = false;
-
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"] = {};
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["PLAYER_REGEN_DISABLED"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["CHAT_MSG_WHISPER"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["CHAT_MSG_RAID_WARNING"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["TRADE_SHOW"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["PARTY_INVITE_REQUEST"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["READY_CHECK"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["GUILD_INVITE_REQUEST"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["UPDATE_BATTLEFIELD_STATUS"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["PARTY_MEMBERS_CHANGED"] = true;
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["CHAT_MSG_ADDON"] = true; -- For LFT
-
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"] = {};
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["PLAYER_REGEN_DISABLED"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["CHAT_MSG_WHISPER"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["CHAT_MSG_RAID_WARNING"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["TRADE_SHOW"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["PARTY_INVITE_REQUEST"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["READY_CHECK"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["GUILD_INVITE_REQUEST"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["UPDATE_BATTLEFIELD_STATUS"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["PARTY_MEMBERS_CHANGED"] = false;
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["CHAT_MSG_ADDON"] = false; -- For LFT
-        end
+        UnitXP_SP3_migrateSettings();
         if UnitXP_SP3_Icon == nil then
             UnitXP_SP3_Icon = {
                 hide = false
@@ -772,7 +430,8 @@ function UnitXP_SP3_OnEvent(event)
         xpsp3Frame:RegisterEvent("PLAYER_LOGIN");
         return;
     elseif event == "PLAYER_LOGIN" then
-        UnitXP_SP3_reloadConfig();
+        UnitXP_SP3_registerNotifyEvents();
+        UnitXP_SP3_refreshWindow();
         original_CombatText_AddMessage = CombatText_AddMessage;
         CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
 
@@ -782,16 +441,13 @@ function UnitXP_SP3_OnEvent(event)
         SLASH_UNITXP1 = "/unitxp";
         SlashCmdList["UNITXP"] = UnitXP_SP3_toggleFrame;
 
-        if UnitXP_SP3_Addon["notify_flashTaskbarIcon"] ~= nil and
-            UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["PLAYER_REGEN_DISABLED"] == true and
-            UnitAffectingCombat("player") then
-            UnitXP_SP3_flashTaskbarIcon();
-        end
-
-        if UnitXP_SP3_Addon["notify_playSystemDefaultSound"] ~= nil and
-            UnitXP_SP3_Addon["notify_playSystemDefaultSound"]["PLAYER_REGEN_DISABLED"] == true and
-            UnitAffectingCombat("player") then
-            UnitXP_SP3_playSystemDefaultSound();
+        if UnitAffectingCombat("player") then
+            if cvarOn("UXP_NotifyFlash") then
+                UnitXP_SP3_flashTaskbarIcon();
+            end
+            if cvarOn("UXP_NotifySound") then
+                UnitXP_SP3_playSystemDefaultSound();
+            end
         end
 
         local iconData = libData:NewDataObject("UnitXP SP3 icon data", {
@@ -807,17 +463,15 @@ function UnitXP_SP3_OnEvent(event)
         return;
     end
 
-    if UnitXP_SP3_Addon then
-        if UnitXP_SP3_Addon["notify_flashTaskbarIcon"] then
-            checkEvent(UnitXP_SP3_Addon["notify_flashTaskbarIcon"], UnitXP_SP3_flashTaskbarIcon)
+    if isNotifyEvent[event] then
+        if cvarOn("UXP_NotifyFlash") then
+            checkEvent(UnitXP_SP3_flashTaskbarIcon);
         end
-
-        if UnitXP_SP3_Addon["notify_playSystemDefaultSound"] then
-            checkEvent(UnitXP_SP3_Addon["notify_playSystemDefaultSound"], UnitXP_SP3_playSystemDefaultSound)
+        if cvarOn("UXP_NotifySound") then
+            checkEvent(UnitXP_SP3_playSystemDefaultSound);
         end
-
         if event == "PARTY_MEMBERS_CHANGED" then
-            lastRecordedPartyMembers = GetNumPartyMembers()
+            lastRecordedPartyMembers = GetNumPartyMembers();
         end
     end
 end
