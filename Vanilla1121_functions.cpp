@@ -607,6 +607,8 @@ bool vanilla1121_inWorld() {
     return *reinterpret_cast<const uint8_t*>(0xb4b424) != 0;
 }
 
+// The client's locale index s_localeIndex 0xc0e080, which GetLocale() names: 0 enUS, 1 koKR, 2 frFR, 3 deDE,
+// 4 zhCN, 5 zhTW, 6 esES
 uint32_t vanilla1121_gameLocale() {
     return *reinterpret_cast<uint32_t*>(0xc0e080);
 }
