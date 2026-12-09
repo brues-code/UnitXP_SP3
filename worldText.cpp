@@ -68,6 +68,38 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
     update(font, sprite, device);
 }
 
+// The screen point a text over a unit hangs from: over the unit's head, capped at 4 yards, and lifted by
+// the nameplate offset scaled by how much farther from the camera the unit is than the player; over the player,
+// at 1/selfHeightDivisor of its height. False when the unit is gone or the point is off the screen.
+static bool textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double nameplatesOffset, float selfHeightDivisor, C3Vector& screen) {
+    uint32_t stickTo = vanilla1121_unitObject(stickToGUID);
+    if (stickTo == 0) {
+        return false;
+    }
+
+    const C3Vector feet = vanilla1121_unitPosition(stickTo);
+    C3Vector pos = feet;
+    float h = vanilla1121_unitCollisionBoxHeight(stickTo);
+    if (stickToGUID != playerGUID) {
+        pos.z += std::fmin(4.0f, h);
+    }
+    else {
+        pos.z += h / selfHeightDivisor;
+    }
+
+    screen = vanilla1121_worldToScreen(pos);
+    if (screen.x < 0.0f || screen.y < 0.0f) {
+        return false;
+    }
+
+    if (stickToGUID != playerGUID) {
+        C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
+        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(playerGUID));
+        screen.y -= static_cast<float>(nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, feet));
+    }
+    return true;
+}
+
 int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
     m_font = font;
     m_device = device;
@@ -80,33 +112,9 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
         return -1;
     }
 
-    uint32_t stickTo = vanilla1121_unitObject(m_stickToGUID);
-    if (stickTo == 0) {
+    C3Vector p = {};
+    if (textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 5.0f, p) == false) {
         return 0;
-    }
-
-    C3Vector pos = vanilla1121_unitPosition(stickTo);
-    float h = vanilla1121_unitCollisionBoxHeight(stickTo);
-    if (m_stickToGUID != m_playerGUID) {
-        h = std::fmin(4.0f, h);
-        pos.z += h;
-    }
-    else {
-        pos.z += h / 5.0f;
-    }
-
-    C3Vector p = vanilla1121_worldToScreen(pos);
-    if (p.x < 0.0f || p.y < 0.0f) {
-        return 0;
-    }
-
-    if (m_stickToGUID != m_playerGUID) {
-        C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
-        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_playerGUID));
-        C3Vector targetPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_stickToGUID));
-
-        float perspectiveOffset = static_cast<float>(m_nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, targetPos));
-        p.y -= perspectiveOffset;
     }
 
     double elapsed = static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart);
@@ -145,7 +153,7 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
     }
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
-    if (0 >= camera_inSight(reinterpret_cast<void*>(stickTo))) {
+    if (0 >= camera_inSight(reinterpret_cast<void*>(vanilla1121_unitObject(m_stickToGUID)))) {
         return 0;
     }
 
@@ -239,33 +247,9 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         return -1;
     }
 
-    uint32_t stickTo = vanilla1121_unitObject(m_stickToGUID);
-    if (stickTo == 0) {
+    C3Vector screenPos = {};
+    if (textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 2.0f, screenPos) == false) {
         return 0;
-    }
-
-    C3Vector pos = vanilla1121_unitPosition(stickTo);
-    float h = vanilla1121_unitCollisionBoxHeight(stickTo);
-    if (m_stickToGUID != m_playerGUID) {
-        h = std::fmin(4.0f, h);
-        pos.z += h;
-    }
-    else {
-        pos.z += h / 2.0f;
-    }
-
-    C3Vector screenPos = vanilla1121_worldToScreen(pos);
-    if (screenPos.x < 0.0f || screenPos.y < 0.0f) {
-        return 0;
-    }
-
-    if (m_stickToGUID != m_playerGUID) {
-        C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
-        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_playerGUID));
-        C3Vector targetPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_stickToGUID));
-
-        float perspectiveOffset = static_cast<float>(m_nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, targetPos));
-        screenPos.y -= perspectiveOffset;
     }
 
     // fade in fade out
@@ -338,7 +322,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         static_cast<int>(screenPos.y) + static_cast<int>(push * (m_pushEndY - m_pushStartY)) + shakeY);
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
-    if (0 >= camera_inSight(reinterpret_cast<void*>(stickTo))) {
+    if (0 >= camera_inSight(reinterpret_cast<void*>(vanilla1121_unitObject(m_stickToGUID)))) {
         return 0;
     }
 
