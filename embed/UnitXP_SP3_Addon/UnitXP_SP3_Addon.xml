@@ -445,7 +445,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("This would fix FPS-drop at the cost of losing raining particles");
-				xpsp3tooltip:AddLine("Toggling the switch would influence the next weather event but not the current one",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
