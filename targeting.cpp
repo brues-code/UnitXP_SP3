@@ -1,6 +1,7 @@
 ﻿#include <vector>
 #include <algorithm>
 #include <limits>
+#include <string>
 
 using namespace std;
 
@@ -13,215 +14,133 @@ float targetingRangeCone = 2.2f;
 bool targetingInCombatFilter = true;
 float targetingFarRange = 41.0f;
 
+// ClntObjMgrEnumObjects 0x468380: uint32_t __fastcall (callback, context), which calls the callback
+// with the context and each live object's GUID, in list order, until it returns 0
+typedef int(__fastcall* ENUMOBJECTSCALLBACK)(void* context, void* edx, uint64_t guid);
+typedef uint32_t(__fastcall* CLNTOBJMGRENUMOBJECTS)(ENUMOBJECTSCALLBACK callback, void* context);
+static const auto p_enumObjects = reinterpret_cast<CLNTOBJMGRENUMOBJECTS>(0x468380);
+
+struct EnemyScan {
+    bool playerInCombat = false;
+    vector<uint32_t> enemies{};
+};
+
+// Keeps an enemy the targeting commands may pick: a player, or a creature no player controls, that the
+// player can attack, alive, not a critter out of combat, inside the targeting cone and, while the player
+// fights with the in-combat filter on, a creature only when it fights too.
+static int __fastcall collectEnemy(void* context, void* edx, uint64_t guid) {
+    auto& scan = *static_cast<EnemyScan*>(context);
+    const uint32_t unit = vanilla1121_getVisiableObject(guid);
+
+    // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
+    // Some in-game objects on battlegrounds can not give a position as a Unit
+    const int type = vanilla1121_objectType(unit);
+    if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
+        return 1;
+    }
+
+    const bool inCombat = vanilla1121_unitInCombat(unit);
+    if ((type == OBJECT_TYPE_Player || vanilla1121_unitIsControlledByPlayer(unit) == 0)
+        && vanilla1121_unitCanBeAttacked(unit) == 1
+        && vanilla1121_unitIsDead(unit) == 0
+        && (inCombat || vanilla1121_unitCreatureType(unit) != 8)
+        && inViewingFrustum(vanilla1121_unitPosition(unit), targetingRangeCone)
+        && (targetingInCombatFilter == false || type != OBJECT_TYPE_Unit || scan.playerInCombat == false || inCombat)) {
+        scan.enemies.push_back(unit);
+    }
+    return 1;
+}
+
+static uint32_t playerUnit() {
+    return vanilla1121_getVisiableObject(vanilla1121_unitGUID("player"));
+}
+
+static vector<uint32_t> enemiesInCone() {
+    EnemyScan scan{};
+    scan.playerInCombat = vanilla1121_unitInCombat(playerUnit());
+    p_enumObjects(&collectEnemy, &scan);
+    return scan.enemies;
+}
+
+static mob_entity mob(uint32_t unit, float distance) {
+    mob_entity result{};
+    result.GUID = vanilla1121_unitGUID(unit);
+    result.distance = distance;
+    return result;
+}
+
+static bool closerThan(const mob_entity& a, const mob_entity& b) {
+    return a.distance < b.distance;
+}
 
 bool targetNearestEnemy(float distanceLimit) {
-    vector<struct mob_entity> mobs{};
+    void* player = reinterpret_cast<void*>(playerUnit());
 
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
-
-    void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
-
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
-        int type = vanilla1121_objectType(i);
-
-        // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-        // I suspect some in-game object on battleground can not get position as Unit, so I add this line and it does stop crashing
-        if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
-            i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-            continue;
+    vector<mob_entity> mobs{};
+    for (uint32_t unit : enemiesInCone()) {
+        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit));
+        if (distance <= distanceLimit && UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1) {
+            mobs.push_back(mob(unit, distance));
         }
-
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i));
-        bool targetInCombat = vanilla1121_unitInCombat(i);
-
-        if (((type == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(i) == 0) || type == OBJECT_TYPE_Player)
-            && distance <= distanceLimit
-            && vanilla1121_unitCanBeAttacked(i) == 1
-            && vanilla1121_unitIsDead(i) == 0
-            && (targetInCombat == true || vanilla1121_unitCreatureType(i) != 8)
-            && inViewingFrustum(vanilla1121_unitPosition(i), targetingRangeCone)
-            && UnitXP_inSight(player, reinterpret_cast<void*>(i)) == 1) {
-
-            bool selfInCombat = vanilla1121_unitInCombat(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
-
-            if (targetingInCombatFilter && type == OBJECT_TYPE_Unit && selfInCombat) {
-                if (targetInCombat) {
-                    struct mob_entity new_mob = {};
-                    new_mob.GUID = currentObjectGUID;
-                    new_mob.distance = distance;
-                    mobs.push_back(new_mob);
-                }
-            }
-            else {
-                struct mob_entity new_mob = {};
-                new_mob.GUID = currentObjectGUID;
-                new_mob.distance = distance;
-                mobs.push_back(new_mob);
-            }
-
-        }
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
     }
 
-    if (mobs.size() > 0) {
-        auto compareFunction = [](struct mob_entity& a, struct mob_entity& b) {
-            return a.distance < b.distance;
-            };
-        sort(mobs.begin(), mobs.end(), compareFunction);
-
-        vanilla1121_target(mobs.front().GUID);
-        return true;
+    if (mobs.empty()) {
+        return false;
     }
-
-    return false;
+    vanilla1121_target(min_element(mobs.begin(), mobs.end(), closerThan)->GUID);
+    return true;
 }
 
 bool targetEnemyWithMostHP(float distanceLimit) {
-    vector<struct mob_entity> mobs{};
+    void* player = reinterpret_cast<void*>(playerUnit());
 
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
-
-    void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
-
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
-        int type = vanilla1121_objectType(i);
-
-        // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-        // I suspect some in-game object on battleground can not get position as Unit, so I add this line and it does stop crashing
-        if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
-            i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-            continue;
+    vector<mob_entity> mobs{};
+    for (uint32_t unit : enemiesInCone()) {
+        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit));
+        if (distance <= distanceLimit && UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1) {
+            mob_entity m = mob(unit, distance);
+            m.currentHP = vanilla1121_unitCurrentHP(unit);
+            mobs.push_back(m);
         }
-
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i));
-        double currentHP = vanilla1121_unitCurrentHP(i);
-        bool targetInCombat = vanilla1121_unitInCombat(i);
-
-        if (((type == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(i) == 0) || type == OBJECT_TYPE_Player)
-            && distance <= distanceLimit
-            && vanilla1121_unitCanBeAttacked(i) == 1
-            && vanilla1121_unitIsDead(i) == 0
-            && (targetInCombat == true || vanilla1121_unitCreatureType(i) != 8)
-            && inViewingFrustum(vanilla1121_unitPosition(i), targetingRangeCone)
-            && UnitXP_inSight(player, reinterpret_cast<void*>(i)) == 1) {
-
-            bool selfInCombat = vanilla1121_unitInCombat(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
-
-            if (targetingInCombatFilter && type == OBJECT_TYPE_Unit && selfInCombat) {
-                if (targetInCombat) {
-                    struct mob_entity new_mob = {};
-                    new_mob.GUID = currentObjectGUID;
-                    new_mob.currentHP = currentHP;
-                    mobs.push_back(new_mob);
-                }
-            }
-            else {
-                struct mob_entity new_mob = {};
-                new_mob.GUID = currentObjectGUID;
-                new_mob.currentHP = currentHP;
-                mobs.push_back(new_mob);
-            }
-
-        }
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
     }
 
-    if (mobs.size() > 0) {
-        auto compareFunction = [](struct mob_entity& a, struct mob_entity& b) {
-            return a.currentHP > b.currentHP;
-            };
-        sort(mobs.begin(), mobs.end(), compareFunction);
-
-        vanilla1121_target(mobs.front().GUID);
-        return true;
+    if (mobs.empty()) {
+        return false;
     }
-
-    return false;
+    auto lessHP = [](const mob_entity& a, const mob_entity& b) {
+        return a.currentHP < b.currentHP;
+        };
+    vanilla1121_target(max_element(mobs.begin(), mobs.end(), lessHP)->GUID);
+    return true;
 }
 
-
 bool targetWorldBoss(float distanceLimit) {
-    vector<struct mob_entity> mobs{};
+    void* player = reinterpret_cast<void*>(playerUnit());
 
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
-
-    void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
-
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
-        int type = vanilla1121_objectType(i);
-
-        // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-        // I suspect some in-game object on battleground can not get position as Unit, so I add this line and it does stop crashing
-        if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
-            i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-            continue;
-        }
-
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i));
-        bool targetInCombat = vanilla1121_unitInCombat(i);
-
-        if (((type == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(i) == 0) || type == OBJECT_TYPE_Player)
-            && distance <= distanceLimit
-            && vanilla1121_unitCanBeAttacked(i) == 1
-            && vanilla1121_unitIsDead(i) == 0
-            && vanilla1121_unitClassification(i) == CLASSIFICATION_WORLDBOSS
-            && (targetInCombat == true || vanilla1121_unitCreatureType(i) != 8)
-            && inViewingFrustum(vanilla1121_unitPosition(i), targetingRangeCone)) {
-
-            bool selfInCombat = vanilla1121_unitInCombat(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
-
-            if (targetingInCombatFilter && type == OBJECT_TYPE_Unit && selfInCombat) {
-                if (targetInCombat) {
-                    struct mob_entity new_mob = {};
-                    new_mob.GUID = currentObjectGUID;
-                    new_mob.distance = distance;
-                    mobs.push_back(new_mob);
-                }
-            }
-            else {
-                struct mob_entity new_mob = {};
-                new_mob.GUID = currentObjectGUID;
-                new_mob.distance = distance;
-                mobs.push_back(new_mob);
-            }
-
-        }
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-    }
-
-    if (mobs.size() > 0) {
-        auto compareFunction = [](struct mob_entity& a, struct mob_entity& b) {
-            return a.distance < b.distance;
-            };
-        sort(mobs.begin(), mobs.end(), compareFunction);
-
-        uint64_t lastTarget = vanilla1121_unitGUID("target");
-
-        bool lastTargetIsBoss = false;
-        for (auto const& m : mobs) {
-            if (m.GUID == lastTarget) {
-                lastTargetIsBoss = true;
-                break;
-            }
-        }
-
-        if (lastTarget == 0 || lastTargetIsBoss == false) {
-            vanilla1121_target(mobs.front().GUID);
-            return true;
-        }
-        else {
-            vanilla1121_target(selectNext(lastTarget, mobs));
-            return true;
+    vector<mob_entity> mobs{};
+    for (uint32_t unit : enemiesInCone()) {
+        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit));
+        if (distance <= distanceLimit && vanilla1121_unitClassification(unit) == CLASSIFICATION_WORLDBOSS) {
+            mobs.push_back(mob(unit, distance));
         }
     }
 
-    return false;
+    if (mobs.empty()) {
+        return false;
+    }
+
+    uint64_t lastTarget = vanilla1121_unitGUID("target");
+    bool lastTargetIsBoss = any_of(mobs.begin(), mobs.end(), [lastTarget](const mob_entity& m) {
+        return m.GUID == lastTarget;
+        });
+
+    if (lastTarget == 0 || lastTargetIsBoss == false) {
+        vanilla1121_target(min_element(mobs.begin(), mobs.end(), closerThan)->GUID);
+    }
+    else {
+        vanilla1121_target(selectNext(lastTarget, mobs));
+    }
+    return true;
 }
 
 // Return the mark's order in list
@@ -234,100 +153,47 @@ static unsigned int markInList(const int mark, const vector<int>& list) {
     return UINT_MAX;
 }
 
-uint64_t selectNext(uint64_t current, vector<struct mob_entity>& list) {
+// The mob after current in a sorted list, or the first one when current is the last or absent
+static uint64_t selectAfter(uint64_t current, const vector<mob_entity>& list) {
     if (list.size() == 0) {
         return 0;
     }
 
-    auto compareFunction = [](const struct mob_entity& a, const struct mob_entity& b) {
+    for (auto i = list.begin(); i < list.end() - 1; ++i) {
+        if (i->GUID == current) {
+            return (i + 1)->GUID;
+        }
+    }
+
+    return list.front().GUID;
+}
+
+uint64_t selectNext(uint64_t current, vector<mob_entity>& list) {
+    sort(list.begin(), list.end(), [](const mob_entity& a, const mob_entity& b) {
         return a.GUID < b.GUID;
-        };
-    sort(list.begin(), list.end(), compareFunction);
-
-    for (auto i = list.begin(); i < list.end(); ++i) {
-        if ((*i).GUID == current) {
-            if (i < list.end() - 1) {
-                return (*(i + 1)).GUID;
-            }
-            else {
-                break;
-            }
-        }
-    }
-
-    return list.front().GUID;
+        });
+    return selectAfter(current, list);
 }
 
-uint64_t selectPrevious(uint64_t current, vector<struct mob_entity>& list) {
-    if (list.size() == 0) {
-        return 0;
-    }
-
-    auto compareFunction = [](const struct mob_entity& a, const struct mob_entity& b) {
+uint64_t selectPrevious(uint64_t current, vector<mob_entity>& list) {
+    sort(list.begin(), list.end(), [](const mob_entity& a, const mob_entity& b) {
         return a.GUID > b.GUID;
-        };
-    sort(list.begin(), list.end(), compareFunction);
-
-    for (auto i = list.begin(); i < list.end(); ++i) {
-        if ((*i).GUID == current) {
-            if (i < list.end() - 1) {
-                return (*(i + 1)).GUID;
-            }
-            else {
-                break;
-            }
-        }
-    }
-
-    return list.front().GUID;
+        });
+    return selectAfter(current, list);
 }
 
-uint64_t selectNextMark(const uint64_t current, vector<struct mob_entity>& list, const vector<int>& priority) {
-    if (list.size() == 0) {
-        return 0;
-    }
-
-    auto compareFunction = [&priority](const struct mob_entity& a, const struct mob_entity& b) {
+uint64_t selectNextMark(const uint64_t current, vector<mob_entity>& list, const vector<int>& priority) {
+    sort(list.begin(), list.end(), [&priority](const mob_entity& a, const mob_entity& b) {
         return markInList(a.targetMark, priority) < markInList(b.targetMark, priority);
-        };
-    sort(list.begin(), list.end(), compareFunction);
-
-    for (auto i = list.begin(); i < list.end(); ++i) {
-        if ((*i).GUID == current) {
-            if (i < list.end() - 1) {
-                return (*(i + 1)).GUID;
-            }
-            else {
-                break;
-            }
-        }
-    }
-
-    return list.front().GUID;
+        });
+    return selectAfter(current, list);
 }
 
-uint64_t selectPreviousMark(const uint64_t current, vector<struct mob_entity>& list, const vector<int>& priority) {
-    if (list.size() == 0) {
-        return 0;
-    }
-
-    auto compareFunction = [&priority](const struct mob_entity& a, const struct mob_entity& b) {
+uint64_t selectPreviousMark(const uint64_t current, vector<mob_entity>& list, const vector<int>& priority) {
+    sort(list.begin(), list.end(), [&priority](const mob_entity& a, const mob_entity& b) {
         return markInList(a.targetMark, priority) > markInList(b.targetMark, priority);
-        };
-    sort(list.begin(), list.end(), compareFunction);
-
-    for (auto i = list.begin(); i < list.end(); ++i) {
-        if ((*i).GUID == current) {
-            if (i < list.end() - 1) {
-                return (*(i + 1)).GUID;
-            }
-            else {
-                break;
-            }
-        }
-    }
-
-    return list.front().GUID;
+        });
+    return selectAfter(current, list);
 }
 
 bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
@@ -335,68 +201,26 @@ bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
         return false;
     }
 
-    vector <struct mob_entity> list{};
-
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
-
-    void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
-
     uint64_t lastTarget = vanilla1121_unitGUID("target");
-
     if (lastTarget == 0) {
         return targetNearestEnemy(targetingFarRange);
     }
 
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
-        int type = vanilla1121_objectType(i);
+    void* player = reinterpret_cast<void*>(playerUnit());
 
-        // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-        // I suspect some in-game object on battleground can not get position as Unit, so I add this line and it does stop crashing
-        if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
-            i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-            continue;
+    vector<mob_entity> list{};
+    for (uint32_t unit : enemiesInCone()) {
+        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit), METER_RANGED);
+        if (distance <= targetingFarRange && UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1) {
+            list.push_back(mob(unit, distance));
         }
-
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i), METER_RANGED);
-        bool targetInCombat = vanilla1121_unitInCombat(i);
-
-        if (((type == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(i) == 0) || type == OBJECT_TYPE_Player)
-            && distance <= targetingFarRange
-            && vanilla1121_unitCanBeAttacked(i) == 1
-            && vanilla1121_unitIsDead(i) == 0
-            && (targetInCombat == true || vanilla1121_unitCreatureType(i) != 8)
-            && inViewingFrustum(vanilla1121_unitPosition(i), targetingRangeCone)
-            && UnitXP_inSight(player, reinterpret_cast<void*>(i)) == 1) {
-
-            bool selfInCombat = vanilla1121_unitInCombat(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
-
-            if (targetingInCombatFilter && type == OBJECT_TYPE_Unit && selfInCombat) {
-                if (targetInCombat) {
-                    struct mob_entity new_mob = {};
-                    new_mob.GUID = currentObjectGUID;
-                    new_mob.distance = distance;
-                    list.push_back(new_mob);
-                }
-            }
-            else {
-                struct mob_entity new_mob = {};
-                new_mob.GUID = currentObjectGUID;
-                new_mob.distance = distance;
-                list.push_back(new_mob);
-            }
-        }
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
     }
 
-    if (list.size() > 0) {
-        uint64_t choice = selectFunction(lastTarget, list);
-        vanilla1121_target(choice);
-        return true;
+    if (list.empty()) {
+        return false;
     }
-
-    return false;
+    vanilla1121_target(selectFunction(lastTarget, list));
+    return true;
 }
 
 bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, string priority) {
@@ -404,83 +228,42 @@ bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, strin
         return false;
     }
 
-    vector <struct mob_entity> list{};
-    vector <int> priorityList{};
-
+    vector<int> priorityList{};
     for (unsigned int i = 0; i < min(8u, priority.length()); ++i) {
         if (priority[i] >= '1' && priority[i] <= '8') {
-            priorityList.push_back(priority[i] - 48);
+            priorityList.push_back(priority[i] - '0');
         }
     }
-
-    if (priorityList.size() == 0) {
+    if (priorityList.empty()) {
         for (int i = 8; i >= 1; --i) {
             priorityList.push_back(i);
         }
     }
 
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
+    void* player = reinterpret_cast<void*>(playerUnit());
 
-    void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
-
-    uint64_t lastTarget = vanilla1121_unitGUID("target");
-
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
-        int type = vanilla1121_objectType(i);
-
-        // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-        // I suspect some in-game object on battleground can not get position as Unit, so I add this line and it does stop crashing
-        if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
-            i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-            continue;
+    vector<mob_entity> list{};
+    for (uint32_t unit : enemiesInCone()) {
+        mob_entity m = mob(unit, UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit)));
+        m.targetMark = vanilla1121_getTargetMark(m.GUID);
+        if (m.targetMark > 0 && markInList(m.targetMark, priorityList) < priorityList.size()) {
+            list.push_back(m);
         }
-
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i));
-        bool targetInCombat = vanilla1121_unitInCombat(i);
-        int mark = vanilla1121_getTargetMark(currentObjectGUID);
-
-        if (((type == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(i) == 0) || type == OBJECT_TYPE_Player)
-            && mark > 0
-            && vanilla1121_unitCanBeAttacked(i) == 1
-            && vanilla1121_unitIsDead(i) == 0
-            && (targetInCombat == true || vanilla1121_unitCreatureType(i) != 8)
-            && inViewingFrustum(vanilla1121_unitPosition(i), targetingRangeCone)) {
-
-            bool selfInCombat = vanilla1121_unitInCombat(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
-
-            if (targetingInCombatFilter && type == OBJECT_TYPE_Unit && selfInCombat) {
-                if (targetInCombat) {
-                    struct mob_entity new_mob = {};
-                    new_mob.GUID = currentObjectGUID;
-                    new_mob.distance = distance;
-                    new_mob.targetMark = mark;
-                    if (markInList(new_mob.targetMark, priorityList) < priorityList.size()) {
-                        list.push_back(new_mob);
-                    }
-                }
-            }
-            else {
-                struct mob_entity new_mob = {};
-                new_mob.GUID = currentObjectGUID;
-                new_mob.distance = distance;
-                new_mob.targetMark = mark;
-                if (markInList(new_mob.targetMark, priorityList) < priorityList.size()) {
-                    list.push_back(new_mob);
-                }
-            }
-        }
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
     }
 
-    if (list.size() > 0) {
-        uint64_t choice = selectFunction(lastTarget, list, priorityList);
-        vanilla1121_target(choice);
-        return true;
+    if (list.empty()) {
+        return false;
     }
+    vanilla1121_target(selectFunction(vanilla1121_unitGUID("target"), list, priorityList));
+    return true;
+}
 
-    return false;
+// Keeps the closest limit mobs of a list
+static void keepClosest(vector<mob_entity>& list, size_t limit) {
+    if (list.size() > limit) {
+        sort(list.begin(), list.end(), closerThan);
+        list.erase(list.begin() + limit, list.end());
+    }
 }
 
 bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction) {
@@ -488,125 +271,46 @@ bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction) {
         return false;
     }
 
-    vector<struct mob_entity> meleeRange{};
-    vector<struct mob_entity> chargeRange{};
-    vector<struct mob_entity> farRange{};
-
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
-
-    void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
-
     uint64_t lastTarget = vanilla1121_unitGUID("target");
-
     if (lastTarget == 0) {
         return targetNearestEnemy(targetingFarRange);
     }
 
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
-        int type = vanilla1121_objectType(i);
+    void* player = reinterpret_cast<void*>(playerUnit());
 
-        // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-        // I suspect some in-game object on battleground can not get position as Unit, so I add this line and it does stop crashing
-        if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
-            i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
+    vector<mob_entity> meleeRange{};
+    vector<mob_entity> chargeRange{};
+    vector<mob_entity> farRange{};
+    for (uint32_t unit : enemiesInCone()) {
+        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit), METER_RANGED);
+        if (distance > targetingFarRange) {
             continue;
         }
 
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i), METER_RANGED);
-        bool targetInCombat = vanilla1121_unitInCombat(i);
-
-        if (((type == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(i) == 0) || type == OBJECT_TYPE_Player)
-            && distance <= targetingFarRange
-            && vanilla1121_unitCanBeAttacked(i) == 1
-            && vanilla1121_unitIsDead(i) == 0
-            && (targetInCombat == true || vanilla1121_unitCreatureType(i) != 8)
-            && inViewingFrustum(vanilla1121_unitPosition(i), targetingRangeCone)) {
-
-            bool selfInCombat = vanilla1121_unitInCombat(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
-            int inSightTest = UnitXP_inSight(player, reinterpret_cast<void*>(i));
-            float meleeDistance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(i), METER_MELEE_AUTOATTACK);
-
-            if (targetingInCombatFilter && type == OBJECT_TYPE_Unit && selfInCombat) {
-                if (targetInCombat) {
-                    struct mob_entity new_mob = {};
-                    new_mob.GUID = currentObjectGUID;
-                    new_mob.distance = distance;
-
-                    if (new_mob.distance <= 8.0f) {
-                        if(inSightTest == 1 || meleeDistance < 5.0f) {
-                            meleeRange.push_back(new_mob);
-                        }
-                    }
-                    else if (new_mob.distance <= 25.0f && inSightTest == 1) {
-                        chargeRange.push_back(new_mob);
-                    }
-                    else if (new_mob.distance < targetingFarRange && inSightTest == 1) {
-                        farRange.push_back(new_mob);
-                    }
-                }
-            }
-            else {
-                struct mob_entity new_mob = {};
-                new_mob.GUID = currentObjectGUID;
-                new_mob.distance = distance;
-                if (new_mob.distance < 8.0f) {
-                    if (inSightTest == 1 || meleeDistance < 5.0f) {
-                        meleeRange.push_back(new_mob);
-                    }
-                }
-                else if (new_mob.distance < 25.0f && inSightTest == 1) {
-                    chargeRange.push_back(new_mob);
-                }
-                else if (new_mob.distance < targetingFarRange && inSightTest == 1) {
-                    farRange.push_back(new_mob);
-                }
+        bool inSight = UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1;
+        if (distance <= 8.0f) {
+            if (inSight || UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit), METER_MELEE_AUTOATTACK) < 5.0f) {
+                meleeRange.push_back(mob(unit, distance));
             }
         }
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-    }
-
-    if (meleeRange.size() > 0) {
-
-        uint64_t choice = selectFunction(lastTarget, meleeRange);
-
-        lastTarget = choice;
-        vanilla1121_target(choice);
-        return true;
-    }
-    if (chargeRange.size() > 0) {
-        const int limit = 3;
-        if (chargeRange.size() > limit) {
-            auto compareFunction = [](struct mob_entity& a, struct mob_entity& b) {
-                return a.distance < b.distance;
-                };
-            sort(chargeRange.begin(), chargeRange.end(), compareFunction);
-            chargeRange.erase(chargeRange.begin() + limit, chargeRange.end());
+        else if (distance <= 25.0f) {
+            if (inSight) {
+                chargeRange.push_back(mob(unit, distance));
+            }
         }
-
-        uint64_t choice = selectFunction(lastTarget, chargeRange);
-
-        lastTarget = choice;
-        vanilla1121_target(choice);
-        return true;
-    }
-    if (farRange.size() > 0) {
-        const int limit = 5;
-        if (farRange.size() > limit) {
-            auto compareFunction = [](struct mob_entity& a, struct mob_entity& b) {
-                return a.distance < b.distance;
-                };
-            sort(farRange.begin(), farRange.end(), compareFunction);
-            farRange.erase(farRange.begin() + limit, farRange.end());
+        else if (distance < targetingFarRange && inSight) {
+            farRange.push_back(mob(unit, distance));
         }
+    }
 
+    keepClosest(chargeRange, 3);
+    keepClosest(farRange, 5);
 
-        uint64_t choice = selectFunction(lastTarget, farRange);
-
-        lastTarget = choice;
-        vanilla1121_target(choice);
-        return true;
+    for (vector<mob_entity>* range : { &meleeRange, &chargeRange, &farRange }) {
+        if (range->empty() == false) {
+            vanilla1121_target(selectFunction(lastTarget, *range));
+            return true;
+        }
     }
     return false;
 }
