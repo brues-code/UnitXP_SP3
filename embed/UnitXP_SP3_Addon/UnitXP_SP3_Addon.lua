@@ -952,8 +952,6 @@ function UnitXP_SP3_OnEvent(event)
     elseif event == "PLAYER_LOGIN" then
         if pcall(UnitXP, "nop", "nop") == true then
             UnitXP_SP3_reloadConfig();
-            xpsp3Frame:RegisterEvent("PLAYER_ENTERING_WORLD");
-            xpsp3Frame:RegisterEvent("PLAYER_LEAVING_WORLD");
             original_CombatText_AddMessage = CombatText_AddMessage;
             CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
 
@@ -1018,12 +1016,6 @@ function UnitXP_SP3_OnEvent(event)
 
         libIcon:Register("UnitXP SP3 icon", iconData, UnitXP_SP3_Icon);
 
-        return;
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        pcall(UnitXP, "onEvent", event);
-        return;
-    elseif event == "PLAYER_LEAVING_WORLD" then
-        pcall(UnitXP, "onEvent", event);
         return;
     end
 
