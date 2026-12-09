@@ -225,7 +225,6 @@ void vanilla1121_setCameraUpVector(uint32_t camera, const C3Vector& v);
 // Get Raid/Party target mark.
 // Return icon index as https://wowwiki-archive.fandom.com/wiki/API_GetRaidTargetIndex
 // Return -1 for error
-// In fact there is an official function with same capability at 0x4bb190, but I'm not sure about its calling convention
 int vanilla1121_getTargetMark(uint64_t targetGUID);
 // Return -1.0f for error.
 float vanilla1121_unitBoundingRadius(uint32_t unit);

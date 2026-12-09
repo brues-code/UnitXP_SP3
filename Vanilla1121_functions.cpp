@@ -703,17 +703,15 @@ uint32_t vanilla1121_getCameraIntersectFlag() {
 }
 
 int vanilla1121_getTargetMark(uint64_t targetGUID) {
+    // An empty slot of the raid target table holds 0
     if (targetGUID == 0) {
         return -1;
     }
 
-    for (int result = 0; result < 8; ++result) {
-        if (*reinterpret_cast<uint64_t*>(0xb71368 + result * 8) == targetGUID) {
-            return result + 1;
-        }
-    }
-
-    return -1;
+    // FindRaidTargetSlot 0x4bb190: int32_t __stdcall (uint64_t guid), the slot holding a GUID, or 8
+    typedef int32_t(__stdcall* FINDRAIDTARGETSLOT)(uint64_t guid);
+    const int32_t slot = reinterpret_cast<FINDRAIDTARGETSLOT>(0x4bb190)(targetGUID);
+    return slot < 8 ? slot + 1 : -1;
 }
 
 void vanilla1121_runScript(std::string luaScript) {
