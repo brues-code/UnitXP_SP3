@@ -622,22 +622,9 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         return;
     }
 
-    if (vanilla1121_inWorld() == false) {
-        p_original_createWorldText(self, edx, type, text, color, icon);
-        return;
-    }
-
-    if (false == scene_useXP3combatText) {
-        p_original_createWorldText(self, edx, type, text, color, icon);
-        return;
-    }
-
-    if (false == scene_isEnabled) {
-        p_original_createWorldText(self, edx, type, text, color, icon);
-        return;
-    }
-
-    if (scene_ready() == false) {
+    // The client draws the text itself while ours is off or not ready, and always for honor (5), whose icon is the
+    // PvP rank badge only the client's text draws
+    if (type == 5 || !scene_useXP3combatText || !vanilla1121_inWorld() || !scene_isEnabled || !scene_ready()) {
         p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
@@ -677,13 +664,11 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
     // 2 crit
     // 3 dodge
     // 4 exp
-    // 5 honor
     switch (type) {
     case 0:
     case 1:
     case 3:
     case 4:
-    case 5:
     {
         worldText::Floating newText(text, stickToGUID, r, g, b, 255, worldText::up, font, scene_sprite, serif, scene_lastDXdevice);
         sortAddNewFloatingText(newText, floatingTexts, smallFloatingTexts);
