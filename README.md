@@ -15,7 +15,7 @@ If an old `UnitXP_SP3_Addon` folder is in `Interface\AddOns`, you can delete it.
 
 ## Settings
 
-Right-click the minimap button to open the settings window. Press Escape to close it.
+Click the minimap button, or type `/unitxp`, to open the settings window. The window lists every setting, by feature. Press Escape to close it.
 
 Each setting is a CVar with a name that starts with `UXP_`. The game saves the settings in `WTF\Config.wtf`, with its own settings. Because of this, the settings apply when the game starts, before you log in.
 
@@ -47,8 +47,8 @@ These settings show fewer nameplates:
 - **Smooth Camera**: the camera eases into zoom, height and turns. When this setting is off, the camera moves to them at once.
 - **Pin Camera Height**: the camera keeps its height when you shapeshift.
 - The key bindings move the camera up, down, left and right, and back to the default position.
-- `UXP_CameraFollowTarget` turns the camera to your target. This occurs only when the target is less than 50 yards away and in sight.
-- `UXP_CameraPitch` tilts the camera.
+- **Follow Target**: the camera turns to your target. This occurs only when the target is less than 50 yards away and in sight.
+- **Height**, **Side** and **Pitch** move and tilt the camera.
 
 The camera also stops a small distance before a wall, so that it does not look through the wall.
 
@@ -58,14 +58,14 @@ The camera also stops a small distance before a wall, so that it does not look t
 
 Crits have two styles:
 
-- **WoW-style Crits**: the crit grows, settles, and then floats away. `UXP_CritPeakScale`, `UXP_CritEndScale` and `UXP_CritPopUpTime` set the size and the speed.
+- **WoW-style Crits**: the crit grows, settles, and then floats away. **Crit Peak Size**, **Crit End Size** and **Crit Grow Time** set the size and the speed.
 - Classic: the crit fades in and shakes. This is the style when **WoW-style Crits** is off.
 
 **Hide EXP Text** removes the purple text that shows when you get experience.
 
 ### Weather
 
-**Disable Rain** stops rain and its sound. Rain can decrease the frame rate a lot. `UXP_WeatherNoSnow` and `UXP_WeatherNoSandstorm` do the same for snow and sandstorms.
+**Disable Rain** stops rain and its sound. Rain can decrease the frame rate a lot. **Disable Snow** and **Disable Sandstorm** do the same for snow and sandstorms.
 
 ### Targeting
 
@@ -81,13 +81,13 @@ UnitXP_SP3 adds key bindings for targeting. Each one picks an enemy that you can
 | Next / Previous Enemy | The next or previous enemy in sight and in range. |
 | Next / Previous Enemy Prioritizing Melee | The next or previous enemy in melee range. If there is no enemy in melee range, the enemies in charge range, then the enemies in far range. |
 
-When you are in combat, the key bindings pick a creature only when it is also in combat. Players are not filtered. `UXP_TargetInCombatFilter` set to `0` removes this filter.
+When you are in combat, the key bindings pick a creature only when it is also in combat. Players are not filtered. **In-combat Filter** turns this filter on and off.
 
-`UXP_TargetFarRange` sets the far range in yards. `UXP_TargetRangeCone` sets the width of the cone in front of the camera. At `2`, the cone is the field of view of the camera. A larger value makes the cone narrower.
+**Far Range** sets the far range in yards. **Range Cone** sets the width of the cone in front of the camera. At `2`, the cone is the field of view of the camera. A larger value makes the cone narrower.
 
 ### Frame rate cap
 
-`UXP_FPSCap` limits the frame rate when the game is in the foreground. `UXP_BackgroundFPSCap` limits it when the game is in the background. `0` means no limit.
+**FPS Cap** limits the frame rate when the game is in the foreground. **Background FPS Cap** limits it when the game is in the background. `0` means no limit.
 
 ### Notifications
 

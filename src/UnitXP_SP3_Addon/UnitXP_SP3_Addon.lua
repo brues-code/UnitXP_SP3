@@ -197,238 +197,468 @@ local function UnitXP_SP3_migrateSettings()
     UnitXP_SP3_Addon = nil;
 end
 
+--[[ The settings window
+
+    A scrolling list of sections, each a table of rows placed one under the other. A check row switches its CVar, or
+    calls its own get and set. A slider row sets its number CVar as it is dragged, and its value box sets it when
+    Enter is pressed; a value outside the setting's range is refused. A text row sets its CVar when Enter is pressed.
+    A row with shown shows only while shown() is true, and the rows under it move up.
+]]
+
+local function combatTextShown()
+    return combatTextOn;
+end
+
+local function wowStyleCritShown()
+    return combatTextOn and cvarOn("UXP_WowStyleCrit");
+end
+
+local sections = {{
+    title = "General",
+    rows = {{
+        kind = "check", key = "minimapButton",
+        label = "Show Minimap Button",
+        tip = "Show the minimap button, which opens this window",
+        get = function()
+            return not UnitXP_SP3_Icon.hide;
+        end,
+        set = function(on)
+            UnitXP_SP3_Icon.hide = not on;
+            libIcon:Refresh("UnitXP SP3 icon", UnitXP_SP3_Icon);
+        end
+    }, {
+        kind = "slider", key = "FPScap", cvar = "UXP_FPSCap", min = 0, max = 500, decimals = 0,
+        label = "FPS Cap",
+        tip = "Limit the frame rate while the game is in the foreground",
+        detail = "0 is no limit"
+    }, {
+        kind = "slider", key = "backgroundFPScap", cvar = "UXP_BackgroundFPSCap", min = 0, max = 500, decimals = 0,
+        label = "Background FPS Cap",
+        tip = "Limit the frame rate while the game is in the background",
+        detail = "0 is no limit"
+    }, {
+        kind = "check", key = "perfectScreenshot", cvar = "UXP_PerfectScreenshot",
+        label = "Perfect Screenshot",
+        tip = "Save screenshots as PNG files",
+        detail = "They are larger than the JPEG files, but lose no quality"
+    }, {
+        kind = "check", key = "hideEXPtext", cvar = "UXP_HideEXPText",
+        label = "Hide EXP Text",
+        tip = "Hide the purple text that shows when you get experience"
+    }, {
+        kind = "check", key = "notify_flashTaskbarIcon", cvar = "UXP_NotifyFlash",
+        label = "Taskbar Notification",
+        tip = "Flash the taskbar icon when the game needs your attention",
+        detail = "While the game is in the background"
+    }, {
+        kind = "check", key = "notify_playSystemDefaultSound", cvar = "UXP_NotifySound",
+        label = "System Sound Notification",
+        tip = "Play the Windows default sound when the game needs your attention",
+        detail = "While the game is in the background"
+    }}
+}, {
+    title = "Nameplates",
+    rows = {{
+        kind = "check", key = "modernNameplate", cvar = "UXP_ModernNameplateDistance",
+        label = "Proper Nameplates Occlusion",
+        tip = "A nameplate also needs a line of sight from the camera"
+    }, {
+        kind = "check", key = "prioritizeTargetNameplate", cvar = "UXP_PrioritizeTargetNameplate",
+        label = "Prioritize Target Nameplate",
+        tip = "When you have a target, only its nameplate shows"
+    }, {
+        kind = "check", key = "prioritizeMarkedNameplate", cvar = "UXP_PrioritizeMarkedNameplate",
+        label = "Prioritize Marked Nameplate",
+        tip = "When some enemies have raid marks, only their nameplates show"
+    }, {
+        kind = "check", key = "nameplateCombatFilter", cvar = "UXP_NameplateCombatFilter",
+        label = "Hide Healthy Nameplates",
+        tip = "Only the nameplates of units in combat, damaged or flagged for PvP show"
+    }, {
+        kind = "check", key = "hideCritterNameplate", cvar = "UXP_HideCritterNameplate",
+        label = "Hide Critter Nameplates",
+        tip = "A critter shows a nameplate only while it is in combat"
+    }, {
+        kind = "check", key = "showInCombatNameplatesNearPlayer", cvar = "UXP_ShowInCombatNameplatesNearPlayer",
+        label = "Show In-combat Nameplates Nearby",
+        tip = "Nameplates of units in combat near you show, also through walls"
+    }}
+}, {
+    title = "Camera",
+    rows = {{
+        kind = "check", key = "cameraOrganicSmooth", cvar = "UXP_CameraOrganicSmooth",
+        label = "Smooth Camera",
+        tip = "The camera eases into zoom, height and turns",
+        detail = "Unchecked, the camera moves to them at once"
+    }, {
+        kind = "check", key = "cameraPinHeight", cvar = "UXP_CameraPinHeight",
+        label = "Pin Camera Height",
+        tip = "The camera keeps its height when you shapeshift"
+    }, {
+        kind = "check", key = "cameraFollowTarget", cvar = "UXP_CameraFollowTarget",
+        label = "Follow Target",
+        tip = "The camera turns to your target",
+        detail = "While the target is in sight and less than 50 yards away"
+    }, {
+        kind = "slider", key = "cameraHeight", cvar = "UXP_CameraVerticalDisplacement", min = -1, max = 4, decimals = 2,
+        label = "Height",
+        tip = "Raise or lower the camera"
+    }, {
+        kind = "slider", key = "cameraHorizontalDisplacement", cvar = "UXP_CameraHorizontalDisplacement", min = -4,
+        max = 4, decimals = 2,
+        label = "Side",
+        tip = "Move the camera to the left or the right of your character"
+    }, {
+        kind = "slider", key = "cameraPitch", cvar = "UXP_CameraPitch", min = 0, max = 0.3, decimals = 3, step = 0.005,
+        label = "Pitch",
+        tip = "Tilt the camera down"
+    }, {
+        kind = "button", key = "resetCamera",
+        label = "Reset Camera",
+        click = function()
+            UnitXP_SP3_resetCamera();
+        end
+    }}
+}, {
+    title = "Weather",
+    rows = {{
+        kind = "check", key = "weatherAlwaysClear", cvar = "UXP_WeatherNoRain",
+        label = "Disable Rain",
+        tip = "Stop rain and its sound",
+        detail = "Rain can decrease the frame rate a lot"
+    }, {
+        kind = "check", key = "weatherNoSnow", cvar = "UXP_WeatherNoSnow",
+        label = "Disable Snow",
+        tip = "Stop snow"
+    }, {
+        kind = "check", key = "weatherNoSandstorm", cvar = "UXP_WeatherNoSandstorm",
+        label = "Disable Sandstorm",
+        tip = "Stop sandstorms and their sound"
+    }}
+}, {
+    title = "Combat Text",
+    rows = {{
+        kind = "check", key = "combatTextSP3", cvar = "UXP_CombatText",
+        label = "Anti-aliased Combat Text",
+        tip = "Draw the floating combat text with a Windows font",
+        detail = "It needs d3dx9_43.dll from the DirectX End-User Runtime",
+        set = function(on)
+            setCVarOn("UXP_CombatText", on);
+            local _, sceneEnabled = UnitXP("combatTextSP3", "debugText");
+            if on and sceneEnabled == false then
+                UnitXP_SP3_combatTextSP3_debugText();
+            end
+        end
+    }, {
+        kind = "slider", key = "combatTextSP3_fontSize", cvar = "UXP_CombatTextFontSize", min = 10, max = 100,
+        decimals = 0, shown = combatTextShown,
+        label = "Size",
+        tip = "The size of the combat text"
+    }, {
+        kind = "slider", key = "combatTextSP3_nameplateHeight", cvar = "UXP_CombatTextHeight", min = 0, max = 256,
+        decimals = 0, shown = combatTextShown,
+        label = "Elevation",
+        tip = "Raise or lower the combat text on enemies"
+    }, {
+        kind = "text", key = "combatTextSP3_fontName", cvar = "UXP_CombatTextFont", letters = 64,
+        shown = combatTextShown,
+        label = "Font",
+        tip = "The name of a Windows font",
+        detail = "Press Enter to set it"
+    }, {
+        kind = "check", key = "wowStyleCrit", cvar = "UXP_WowStyleCrit", shown = combatTextShown,
+        label = "WoW-style Crits",
+        tip = "Crits grow, settle, and then float away",
+        detail = "Unchecked, they fade in and shake"
+    }, {
+        kind = "slider", key = "critPeakScale", cvar = "UXP_CritPeakScale", min = 100, max = 500, decimals = 0,
+        step = 5, shown = wowStyleCritShown,
+        label = "Crit Peak Size (%)",
+        tip = "How large a crit grows"
+    }, {
+        kind = "slider", key = "critEndScale", cvar = "UXP_CritEndScale", min = 50, max = 300, decimals = 0, step = 5,
+        shown = wowStyleCritShown,
+        label = "Crit End Size (%)",
+        tip = "The size a crit settles at"
+    }, {
+        kind = "slider", key = "critPopUpTime", cvar = "UXP_CritPopUpTime", min = 10, max = 1000, decimals = 0,
+        step = 10, shown = wowStyleCritShown,
+        label = "Crit Grow Time (ms)",
+        tip = "How long a crit takes to grow"
+    }}
+}, {
+    title = "Targeting",
+    rows = {{
+        kind = "check", key = "targetInCombatFilter", cvar = "UXP_TargetInCombatFilter",
+        label = "In-combat Filter",
+        tip = "While you are in combat, target a creature only when it is in combat too"
+    }, {
+        kind = "slider", key = "targetFarRange", cvar = "UXP_TargetFarRange", min = 25, max = 61, decimals = 0,
+        label = "Far Range (yards)",
+        tip = "How far the targeting key bindings reach"
+    }, {
+        kind = "slider", key = "targetRangeCone", cvar = "UXP_TargetRangeCone", min = 2, max = 100, decimals = 1,
+        label = "Range Cone",
+        tip = "The width of the cone in front of the camera that targeting picks from",
+        detail = "2 is the field of view of the camera. A larger value makes the cone narrower"
+    }, {
+        kind = "slider", key = "behindThreshold", cvar = "UXP_BehindThreshold", min = 0, max = 3.14159, decimals = 2,
+        label = "Behind Angle (radians)",
+        tip = "How far behind a unit you must be for UnitXP(\"behind\") to be true",
+        detail = "1.57 is anywhere in the back half"
+    }, {
+        kind = "note",
+        label = "The targeting key bindings are in the Key Bindings menu."
+    }}
+}};
+
+-- The height of each kind of row
+local rowHeights = {
+    header = 30,
+    check = 26,
+    slider = 38,
+    text = 30,
+    button = 32,
+    note = 24
+};
+
+-- The window, made when the addon loads, as skins such as pfUI's expect xpsp3Frame by ADDON_LOADED
+local window = nil;
+local scrollFrame = nil;
+local content = nil;
+-- Each row in the order the window lists it, with its frame
+local rows = {};
+-- True while the window shows the settings, so that a slider it moves does not set its CVar
+local refreshing = false;
+
+local function UnitXP_SP3_showTooltip(widget, option)
+    GameTooltip:SetOwner(widget, "ANCHOR_RIGHT");
+    GameTooltip:SetText(option.tip);
+    if option.detail then
+        GameTooltip:AddLine(option.detail, 1, 1, 1, 1);
+    end
+    GameTooltip:Show();
+end
+
+local function UnitXP_SP3_addTooltip(widget, option)
+    if option.tip == nil then
+        return;
+    end
+    widget:SetScript("OnEnter", function()
+        UnitXP_SP3_showTooltip(this, option);
+    end);
+    widget:SetScript("OnLeave", function()
+        GameTooltip:Hide();
+    end);
+end
+
+-- A slider's value as its CVar's text, at the row's decimals
+local function UnitXP_SP3_numberText(value, decimals)
+    local n = tonumber(string.format("%." .. decimals .. "f", value));
+    if n == 0 then
+        n = 0; -- not -0
+    end
+    return tostring(n);
+end
+
+-- Places the rows one under the other, without those that are not shown
+local function UnitXP_SP3_layout()
+    local y = 0;
+    for _, row in ipairs(rows) do
+        if row.shown == nil or row.shown() then
+            row.frame:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y);
+            row.frame:Show();
+            y = y + rowHeights[row.kind];
+        else
+            row.frame:Hide();
+        end
+    end
+    content:SetHeight(y + 8);
+    scrollFrame:UpdateScrollChildRect();
+end
+
+-- Shows every setting in the window as it holds now
+local function UnitXP_SP3_refreshWindow()
+    refreshing = true;
+    for _, row in ipairs(rows) do
+        if row.kind == "check" then
+            row.widget:SetChecked(row.get());
+        elseif row.kind == "slider" then
+            local value = GetCVar(row.cvar);
+            row.widget:SetValue(tonumber(value) or row.min);
+            row.valueBox:SetText(value);
+        elseif row.kind == "text" then
+            row.widget:SetText(GetCVar(row.cvar));
+        end
+    end
+    refreshing = false;
+    UnitXP_SP3_layout();
+end
+
+-- Reads the switches again after a setting changed, and shows it
+local function UnitXP_SP3_settingChanged()
+    UnitXP_SP3_readSwitches();
+    if window:IsShown() then
+        UnitXP_SP3_refreshWindow();
+    end
+end
+
 -- Steps a camera offset through its command, which keeps it in its range
 local function UnitXP_SP3_stepCamera(command, cvar, step)
-    return UnitXP(command, "set", tonumber(GetCVar(cvar)) + step);
+    UnitXP(command, "set", tonumber(GetCVar(cvar)) + step);
+    UnitXP_SP3_settingChanged();
 end
 
 function UnitXP_SP3_resetCamera()
     UnitXP("cameraHorizontalDisplacement", "set", 0);
     UnitXP("cameraVerticalDisplacement", "set", 0);
     UnitXP("cameraPitch", "set", 0);
-    return 0;
+    UnitXP_SP3_settingChanged();
 end
 
 function UnitXP_SP3_leftPlayer()
-    return UnitXP_SP3_stepCamera("cameraHorizontalDisplacement", "UXP_CameraHorizontalDisplacement", 0.11);
+    UnitXP_SP3_stepCamera("cameraHorizontalDisplacement", "UXP_CameraHorizontalDisplacement", 0.11);
 end
 
 function UnitXP_SP3_rightPlayer()
-    return UnitXP_SP3_stepCamera("cameraHorizontalDisplacement", "UXP_CameraHorizontalDisplacement", -0.11);
+    UnitXP_SP3_stepCamera("cameraHorizontalDisplacement", "UXP_CameraHorizontalDisplacement", -0.11);
 end
 
 function UnitXP_SP3_raiseCameraHeight()
-    return UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", 0.11);
+    UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", 0.11);
 end
 
 function UnitXP_SP3_lowerCameraHeight()
-    return UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", -0.11);
+    UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", -0.11);
 end
 
-function UnitXP_SP3_cameraPitchUp()
-    return UnitXP_SP3_stepCamera("cameraPitch", "UXP_CameraPitch", 0.011);
+-- A label on the left of a row
+local function UnitXP_SP3_rowLabel(frame, text)
+    local label = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall");
+    label:SetText(text);
+    label:SetPoint("LEFT", frame, "LEFT", 6, 0);
+    return label;
 end
 
-function UnitXP_SP3_cameraPitchDown()
-    return UnitXP_SP3_stepCamera("cameraPitch", "UXP_CameraPitch", -0.011);
+-- An edit box that sets its row's CVar when Enter is pressed, and shows the setting again when it loses focus
+local function UnitXP_SP3_valueBox(name, frame, row, width, letters)
+    local box = CreateFrame("EditBox", name, frame, "InputBoxTemplate");
+    box:SetWidth(width);
+    box:SetHeight(20);
+    box:SetAutoFocus(false);
+    box:SetMaxLetters(letters);
+    box:SetScript("OnEnterPressed", function()
+        PlaySound("igMainMenuContinue");
+        SetCVar(row.cvar, this:GetText());
+        this:ClearFocus();
+        UnitXP_SP3_settingChanged();
+    end);
+    box:SetScript("OnEditFocusLost", function()
+        this:HighlightText(0, 0);
+        UnitXP_SP3_settingChanged();
+    end);
+    UnitXP_SP3_addTooltip(box, row);
+    return box;
 end
 
---[[ The settings window
-
-    Each option is a row of a table below, placed at its offset from the window's top left. A checkbox switches its
-    CVar, or calls its own get and set; an edit box sets its CVar when Enter is pressed, and a value outside the
-    setting's range is refused; a button runs its function. The options marked combatText show only while
-    Anti-aliased Combat Text is on.
-]]
-
-local checkboxes = {{
-    key = "minimapButton", x = 24, y = -30,
-    label = "Show Minimap Button",
-    tip = "Toggle visibility of the minimap button",
-    get = function()
-        return not UnitXP_SP3_Icon.hide;
+local rowBuilders = {
+    header = function(frame, row)
+        local title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal");
+        title:SetText(row.label);
+        title:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 6);
     end,
-    set = function(on)
-        UnitXP_SP3_Icon.hide = not on;
-        libIcon:Refresh("UnitXP SP3 icon", UnitXP_SP3_Icon);
-    end
-}, {
-    key = "modernNameplate", x = 24, y = -70, cvar = "UXP_ModernNameplateDistance",
-    label = "Proper Nameplates Occlusion",
-    tip = "Nameplates would also check camera's line of sight in addition to distance"
-}, {
-    key = "prioritizeTargetNameplate", x = 24, y = -100, cvar = "UXP_PrioritizeTargetNameplate",
-    label = "Prioritize Target Nameplate",
-    tip = "Other nameplates would disappear when a target is selected"
-}, {
-    key = "prioritizeMarkedNameplate", x = 24, y = -130, cvar = "UXP_PrioritizeMarkedNameplate",
-    label = "Prioritize Marked Nameplate",
-    tip = "Other nameplates would disappear when some nameplates are raid-marked"
-}, {
-    key = "nameplateCombatFilter", x = 24, y = -160, cvar = "UXP_NameplateCombatFilter",
-    label = "Hide Healthy Nameplates",
-    tip = "Aside from prioritized nameplates, only those in-combat/damaged/PvP-flagged nameplates would be shown"
-}, {
-    key = "hideCritterNameplate", x = 24, y = -190, cvar = "UXP_HideCritterNameplate",
-    label = "Hide Critter Nameplates",
-    tip = "Aside from prioritized nameplates, only those in-combat critters would have nameplates"
-}, {
-    key = "showInCombatNameplatesNearPlayer", x = 24, y = -220, cvar = "UXP_ShowInCombatNameplatesNearPlayer",
-    label = "Show In-combat Nameplates Nearby",
-    tip = "In-combat nameplates in small range would be shown regardless of occlusion"
-}, {
-    key = "notify_flashTaskbarIcon", x = 24, y = -260, cvar = "UXP_NotifyFlash",
-    label = "Taskbar Notification",
-    tip = "Flash operating system's taskbar icon when the game requires attention",
-    detail = "When the game is in background/minimized"
-}, {
-    key = "notify_playSystemDefaultSound", x = 24, y = -290, cvar = "UXP_NotifySound",
-    label = "System Sound Notification",
-    tip = "Play operating system's default sound when the game requires attention",
-    detail = "When the game is in background/minimized"
-}, {
-    key = "perfectScreenshot", x = 24, y = -320, cvar = "UXP_PerfectScreenshot",
-    label = "Perfect Screenshot",
-    tip = "Generate PNG screenshot",
-    detail = "In-game screenshots would be in larger PNG files instead of JPEG files"
-}, {
-    key = "cameraPinHeight", x = 274, y = -160, cvar = "UXP_CameraPinHeight",
-    label = "Pin Camera Height",
-    tip = "Camera would keep its height during shapeshifting"
-}, {
-    key = "cameraOrganicSmooth", x = 274, y = -190, cvar = "UXP_CameraOrganicSmooth",
-    label = "Smooth Camera",
-    tip = "Camera eases into zoom, height and turns",
-    detail = "Unchecked, the camera jumps to them at once"
-}, {
-    key = "weatherAlwaysClear", x = 274, y = -220, cvar = "UXP_WeatherNoRain",
-    label = "Disable Rain",
-    tip = "This would fix FPS-drop at the cost of losing raining particles"
-}, {
-    key = "hideEXPtext", x = 274, y = -250, cvar = "UXP_HideEXPText",
-    label = "Hide EXP Text",
-    tip = "Don't show that purple message when gaining experience point",
-    detail = "Some people don't like it..."
-}, {
-    key = "combatTextSP3", x = 274, y = -290, cvar = "UXP_CombatText",
-    label = "Anti-aliased Combat Text",
-    tip = "Alternative style for floating combat text",
-    detail = "It requires d3dx9_43.dll which is from DirectX End-User Runtimes",
-    set = function(on)
-        setCVarOn("UXP_CombatText", on);
-        local _, sceneEnabled = UnitXP("combatTextSP3", "debugText");
-        if on and sceneEnabled == false then
-            UnitXP_SP3_combatTextSP3_debugText();
+    check = function(frame, row)
+        if row.get == nil then
+            row.get = function()
+                return cvarOn(row.cvar);
+            end;
         end
-    end
-}, {
-    key = "wowStyleCrit", x = 274, y = -385, cvar = "UXP_WowStyleCrit", combatText = true,
-    label = "WoW-style Crits",
-    tip = "Crits pop up and settle, then float away",
-    detail = "Unchecked, they fade in and shake"
-}};
-
-local editBoxes = {{
-    key = "FPScap", x = 343, y = -30, width = 50, letters = 3, numeric = true, cvar = "UXP_FPSCap",
-    tip = "Limit frames-per-second to the specific value",
-    detail = "Zero means no limit. Press Enter to confirm"
-}, {
-    key = "backgroundFPScap", x = 490, y = -30, width = 50, letters = 3, numeric = true, cvar = "UXP_BackgroundFPSCap",
-    tip = "Limit background-frames-per-second to the specific value",
-    detail = "Zero means no limit. Press Enter to confirm"
-}, {
-    key = "combatTextSP3_fontSize", x = 343, y = -320, width = 50, letters = 3, numeric = true,
-    cvar = "UXP_CombatTextFontSize", combatText = true,
-    tip = "Adjust combat text font size",
-    detail = "Range from 10 to 100. Press Enter to confirm"
-}, {
-    key = "combatTextSP3_nameplateHeight", x = 490, y = -320, width = 50, letters = 3, numeric = true,
-    cvar = "UXP_CombatTextHeight", combatText = true,
-    tip = "Raise or lower combat text on enemies",
-    detail = "Range from 0 to 256. Press Enter to confirm"
-}, {
-    key = "combatTextSP3_fontName", x = 336, y = -355, width = 150, letters = 64, cvar = "UXP_CombatTextFont",
-    combatText = true,
-    tip = "Change the font of combat text",
-    detail = "Input a font name in operating system. Press Enter to confirm"
-}};
-
-local labels = {{
-    text = "FPS Cap:", x = 274, y = -40
-}, {
-    text = "Background:", x = 399, y = -40
-}, {
-    text = "Size:", x = 295, y = -330, combatText = true
-}, {
-    text = "Elevation:", x = 413, y = -330, combatText = true
-}, {
-    text = "Font:", x = 295, y = -365, combatText = true
-}};
-
-local buttons = {{
-    key = "cameraHeight_raise", x = 274, y = -75, text = "Raise Camera", click = UnitXP_SP3_raiseCameraHeight
-}, {
-    key = "cameraHeight_lower", x = 390, y = -75, text = "Lower Camera", click = UnitXP_SP3_lowerCameraHeight
-}, {
-    key = "cameraPitch_up", x = 274, y = -105, text = "CamPitch Up", click = UnitXP_SP3_cameraPitchUp
-}, {
-    key = "cameraPitch_down", x = 390, y = -105, text = "CamPitch Down", click = UnitXP_SP3_cameraPitchDown
-}, {
-    key = "cameraHorizontalDisplacement_leftPlayer", x = 274, y = -135, text = "Left Player",
-    click = UnitXP_SP3_leftPlayer
-}, {
-    key = "cameraHorizontalDisplacement_rightPlayer", x = 390, y = -135, text = "Right Player",
-    click = UnitXP_SP3_rightPlayer
-}};
-
--- The window, made when the addon loads, as skins such as pfUI's expect xpsp3Frame by ADDON_LOADED
-local window = nil;
--- The widgets that show only while Anti-aliased Combat Text is on
-local combatTextWidgets = {};
-
-local function UnitXP_SP3_showTooltip(widget, anchor, option)
-    GameTooltip:SetOwner(widget, anchor);
-    GameTooltip:SetText(option.tip);
-    if option.detail then
-        GameTooltip:AddLine(option.detail, 1, 1, 1);
-    end
-    GameTooltip:Show();
-end
-
--- Shows every setting in the window as it holds now
-local function UnitXP_SP3_refreshWindow()
-    for _, option in ipairs(checkboxes) do
-        option.widget:SetChecked(option.get());
-    end
-    for _, option in ipairs(editBoxes) do
-        option.widget:SetText(GetCVar(option.cvar));
-    end
-    for _, widget in ipairs(combatTextWidgets) do
-        if combatTextOn then
-            widget:Show();
-        else
-            widget:Hide();
+        if row.set == nil then
+            row.set = function(on)
+                setCVarOn(row.cvar, on);
+            end;
         end
+        local name = "xpsp3_checkButton_" .. row.key;
+        local checkbox = CreateFrame("CheckButton", name, frame, "UICheckButtonTemplate");
+        checkbox:SetWidth(26);
+        checkbox:SetHeight(26);
+        checkbox:SetPoint("LEFT", frame, "LEFT", 0, 0);
+        local text = getglobal(name .. "Text");
+        text:SetFontObject(GameFontHighlightSmall);
+        text:SetText(row.label);
+        checkbox:SetScript("OnClick", function()
+            if this:GetChecked() then
+                PlaySound("igMainMenuOptionCheckBoxOn");
+            else
+                PlaySound("igMainMenuOptionCheckBoxOff");
+            end
+            row.set(this:GetChecked() ~= nil);
+            UnitXP_SP3_settingChanged();
+        end);
+        UnitXP_SP3_addTooltip(checkbox, row);
+        row.widget = checkbox;
+    end,
+    slider = function(frame, row)
+        UnitXP_SP3_rowLabel(frame, row.label);
+        local name = "xpsp3_slider_" .. row.key;
+        local slider = CreateFrame("Slider", name, frame, "OptionsSliderTemplate");
+        slider:SetWidth(150);
+        slider:SetHeight(17);
+        slider:SetPoint("TOPLEFT", frame, "TOPLEFT", 160, -4);
+        slider:SetMinMaxValues(row.min, row.max);
+        local step = row.step;
+        if step == nil then
+            step = 1;
+            for _ = 1, row.decimals do
+                step = step / 10;
+            end
+        end
+        slider:SetValueStep(step);
+        getglobal(name .. "Text"):SetText("");
+        getglobal(name .. "Low"):SetText(row.min);
+        getglobal(name .. "High"):SetText(row.max);
+        slider:SetScript("OnValueChanged", function()
+            if refreshing then
+                return;
+            end
+            local text = UnitXP_SP3_numberText(this:GetValue(), row.decimals);
+            row.valueBox:SetText(text);
+            if text ~= GetCVar(row.cvar) then
+                SetCVar(row.cvar, text);
+            end
+        end);
+        UnitXP_SP3_addTooltip(slider, row);
+        row.widget = slider;
+        row.valueBox = UnitXP_SP3_valueBox("xpsp3_editBox_" .. row.key, frame, row, 50, 8);
+        row.valueBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 325, 0);
+    end,
+    text = function(frame, row)
+        UnitXP_SP3_rowLabel(frame, row.label);
+        row.widget = UnitXP_SP3_valueBox("xpsp3_editBox_" .. row.key, frame, row, 150, row.letters);
+        row.widget:SetPoint("LEFT", frame, "LEFT", 165, 0);
+    end,
+    button = function(frame, row)
+        local button = CreateFrame("Button", "xpsp3_button_" .. row.key, frame, "GameMenuButtonTemplate");
+        button:SetWidth(120);
+        button:SetHeight(22);
+        button:SetText(row.label);
+        button:SetPoint("LEFT", frame, "LEFT", 4, 0);
+        button:SetScript("OnClick", function()
+            PlaySound("igMainMenuContinue");
+            row.click();
+        end);
+    end,
+    note = function(frame, row)
+        local note = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall");
+        note:SetText(row.label);
+        note:SetPoint("LEFT", frame, "LEFT", 6, 0);
     end
-end
-
--- Reads the switches again after a setting changed, and shows it
-local function UnitXP_SP3_settingChanged()
-    UnitXP_SP3_readSwitches();
-    UnitXP_SP3_refreshWindow();
-end
-
-local function UnitXP_SP3_place(widget, x, y, option)
-    widget:SetPoint("TOPLEFT", window, "TOPLEFT", x, y);
-    if option.combatText then
-        table.insert(combatTextWidgets, widget);
-    end
-end
+};
 
 local function UnitXP_SP3_buildWindow()
     window = CreateFrame("Frame", "xpsp3Frame", UIParent);
-    window:SetWidth(550);
-    window:SetHeight(490);
+    window:SetWidth(440);
+    window:SetHeight(500);
     window:SetPoint("CENTER", UIParent, "CENTER", 0, 0);
     window:SetFrameStrata("DIALOG");
     window:SetBackdrop({
@@ -460,106 +690,41 @@ local function UnitXP_SP3_buildWindow()
     title:SetText("UnitXP Service Pack 3");
     title:SetPoint("TOP", header, "TOP", 0, -14);
 
-    local footer = window:CreateFontString(nil, "ARTWORK", "GameFontNormal");
-    footer:SetText("Targeting functions could be accessed via Key Bindings Menu");
-    footer:SetPoint("TOP", window, "TOP", 0, -430);
+    scrollFrame = CreateFrame("ScrollFrame", "xpsp3_scrollFrame", window, "UIPanelScrollFrameTemplate");
+    scrollFrame:SetPoint("TOPLEFT", window, "TOPLEFT", 20, -32);
+    scrollFrame:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -40, 48);
+    scrollFrame:EnableMouseWheel(true);
+    scrollFrame:SetScript("OnMouseWheel", function()
+        local bar = getglobal(this:GetName() .. "ScrollBar");
+        bar:SetValue(bar:GetValue() - arg1 * 40);
+    end);
 
-    for _, option in ipairs(labels) do
-        local label = window:CreateFontString(nil, "ARTWORK", "GameFontNormal");
-        label:SetText(option.text);
-        UnitXP_SP3_place(label, option.x, option.y, option);
-    end
+    content = CreateFrame("Frame", "xpsp3_content", scrollFrame);
+    content:SetWidth(380);
+    content:SetHeight(1);
+    scrollFrame:SetScrollChild(content);
 
-    for _, option in ipairs(checkboxes) do
-        local opt = option;
-        if opt.get == nil then
-            opt.get = function()
-                return cvarOn(opt.cvar);
-            end;
+    for _, section in ipairs(sections) do
+        table.insert(rows, {kind = "header", label = section.title});
+        for _, row in ipairs(section.rows) do
+            table.insert(rows, row);
         end
-        if opt.set == nil then
-            opt.set = function(on)
-                setCVarOn(opt.cvar, on);
-            end;
-        end
-        local name = "xpsp3_checkButton_" .. opt.key;
-        local checkbox = CreateFrame("CheckButton", name, window, "UICheckButtonTemplate");
-        getglobal(name .. "Text"):SetText(opt.label);
-        checkbox:SetScript("OnClick", function()
-            if this:GetChecked() then
-                PlaySound("igMainMenuOptionCheckBoxOn");
-            else
-                PlaySound("igMainMenuOptionCheckBoxOff");
-            end
-            opt.set(this:GetChecked());
-            UnitXP_SP3_settingChanged();
-        end);
-        checkbox:SetScript("OnEnter", function()
-            UnitXP_SP3_showTooltip(this, "ANCHOR_RIGHT", opt);
-        end);
-        checkbox:SetScript("OnLeave", function()
-            GameTooltip:Hide();
-        end);
-        opt.widget = checkbox;
-        UnitXP_SP3_place(checkbox, opt.x, opt.y, opt);
     end
-
-    for _, option in ipairs(editBoxes) do
-        local opt = option;
-        local editBox = CreateFrame("EditBox", "xpsp3_editBox_" .. opt.key, window, "InputBoxTemplate");
-        editBox:SetWidth(opt.width);
-        editBox:SetHeight(32);
-        editBox:SetAutoFocus(false);
-        editBox:SetMaxLetters(opt.letters);
-        editBox:SetNumeric(opt.numeric == true);
-        editBox:SetScript("OnEnterPressed", function()
-            PlaySound("igMainMenuContinue");
-            SetCVar(opt.cvar, this:GetText());
-            this:ClearFocus();
-            UnitXP_SP3_settingChanged();
-        end);
-        editBox:SetScript("OnEditFocusGained", function()
-            UnitXP_SP3_showTooltip(this, "ANCHOR_LEFT", opt);
-        end);
-        editBox:SetScript("OnEditFocusLost", function()
-            this:HighlightText(0, 0);
-            GameTooltip:Hide();
-        end);
-        opt.widget = editBox;
-        UnitXP_SP3_place(editBox, opt.x, opt.y, opt);
-    end
-
-    for _, option in ipairs(buttons) do
-        local opt = option;
-        local button = CreateFrame("Button", "xpsp3_button_" .. opt.key, window, "GameMenuButtonTemplate");
-        button:SetWidth(110);
-        button:SetHeight(24);
-        button:SetText(opt.text);
-        button:SetScript("OnClick", function()
-            PlaySound("igMainMenuContinue");
-            opt.click();
-        end);
-        UnitXP_SP3_place(button, opt.x, opt.y, opt);
+    for _, row in ipairs(rows) do
+        row.frame = CreateFrame("Frame", nil, content);
+        row.frame:SetWidth(380);
+        row.frame:SetHeight(rowHeights[row.kind]);
+        rowBuilders[row.kind](row.frame, row);
     end
 
     local close = CreateFrame("Button", "xpsp3_buttonCancel_close", window, "GameMenuButtonTemplate");
     close:SetWidth(100);
     close:SetHeight(24);
     close:SetText("Close");
-    close:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -15, 15);
+    close:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -16, 16);
     close:SetScript("OnClick", function()
         PlaySound("gsTitleOptionExit");
         window:Hide();
-    end);
-
-    local reset = CreateFrame("Button", "xpsp3_buttonCancel_resetCamera", window, "GameMenuButtonTemplate");
-    reset:SetWidth(100);
-    reset:SetHeight(24);
-    reset:SetText("Reset Camera");
-    reset:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -115, 15);
-    reset:SetScript("OnClick", function()
-        PlaySound("gsTitleOptionExit");
-        UnitXP_SP3_resetCamera();
     end);
 
     window:Hide();
