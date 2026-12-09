@@ -110,15 +110,15 @@ static void scene_fontPreload(ID3DXFont* font) {
 
     // Chinese
     // ChatGPT says: Calling ID3DXFont::PreloadText on a string that contains characters the font cannot render is safe in the sense that the API itself does not document (and there are no common reports of) crashes or undefined memory corruption when characters are unsupported.
-    font->PreloadTextW(utf8_to_utf16(u8"经验值：").c_str(), 4);
-    font->PreloadTextW(utf8_to_utf16(u8"脱离进入战斗").c_str(), 6);
-    font->PreloadTextW(utf8_to_utf16(u8"非荣誉击杀").c_str(), 5);
-    font->PreloadTextW(utf8_to_utf16(u8"未命中").c_str(), 3);
-    font->PreloadTextW(utf8_to_utf16(u8"闪避").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"招架").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"格挡").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"吸收").c_str(), 2);
-    font->PreloadTextW(utf8_to_utf16(u8"免疫").c_str(), 2);
+    font->PreloadTextW(L"经验值：", 4);
+    font->PreloadTextW(L"脱离进入战斗", 6);
+    font->PreloadTextW(L"非荣誉击杀", 5);
+    font->PreloadTextW(L"未命中", 3);
+    font->PreloadTextW(L"闪避", 2);
+    font->PreloadTextW(L"招架", 2);
+    font->PreloadTextW(L"格挡", 2);
+    font->PreloadTextW(L"吸收", 2);
+    font->PreloadTextW(L"免疫", 2);
 }
 
 static void scene_spriteOnLostDevice() {

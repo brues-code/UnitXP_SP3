@@ -3,7 +3,6 @@
 #include "hooks.h"
 #include "LuaDebug.h"
 #include "sceneBegin_sceneEnd.h"
-#include "utf8_to_utf16.h"
 #include "FPScap.h"
 
 // EventPostClose 0x41f9b0: void __fastcall (uint32_t handle), which stops the client's main loop
@@ -15,8 +14,6 @@ static void __fastcall detoured_eventPostClose(uint32_t handle) {
     scene_end();
 
     LuaDebug_end();
-
-    utf8_clearRenderRanges();
 
     endFPScap();
 
