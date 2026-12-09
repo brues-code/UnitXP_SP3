@@ -151,7 +151,6 @@ void lua_newtable(void* L);
 void lua_gettable(void* L, int index);
 void lua_settable(void* L, int index);
 int lua_next(void* L, int index);
-double luaL_checknumber(void* L, int index);
 #define lua_getglobal(L, name) (lua_pushstring(L, name), lua_gettable(L, LUA_GLOBALSINDEX))
 int lua_pcall(void* L, int nArgs, int nResults, int errFunction);
 
@@ -245,8 +244,6 @@ C3Vector vectorCrossProduct(const C3Vector& a, const C3Vector& b);
 float vectorDotProduct(const C3Vector& a, const C3Vector& b);
 C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b);
 void vectorNormalize(C3Vector& vec);
-C3Vector vectorFromFloatArray(const float* f);
-C3Vector vectorFromFloatArrayByIndex(const uint32_t base, const uint16_t index);
 // Return 4 * M_PI for error
 float angleBetweenVectors(C3Vector& a, C3Vector& b);
 bool positionsAreNear(const C3Vector& a, const C3Vector& b);

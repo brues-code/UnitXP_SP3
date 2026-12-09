@@ -29,7 +29,6 @@
 #include "FPScap.h"
 #include "edit_CWorld_Intersect.h"
 #include "weather.h"
-#include "polyfill.h"
 #include "sceneBegin_sceneEnd.h"
 #include "gameEvent.h"
 
@@ -685,11 +684,6 @@ BOOL APIENTRY DllMain(HMODULE hModule,
         // Initialize performance profiling
         perfReset();
 
-        polyfill_checkCPU();
-        if (SSE2 == false) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"UnitXP Service Pack 3 requires a CPU supporting SSE2 instructions. The loading procedure is quiting.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
 
         editCamera_init();
 
@@ -744,92 +738,6 @@ BOOL APIENTRY DllMain(HMODULE hModule,
             MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for weather_setType function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
             return FALSE;
         }
-        if (MH_CreateHook(p_operator_multiply_1, &detoured_operator_multiply_1, reinterpret_cast<LPVOID*>(&p_original_operator_multiply_1)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for operator_multiply_1 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_operator_multiply_2, &detoured_operator_multiply_2, reinterpret_cast<LPVOID*>(&p_original_operator_multiply_2)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for operator_multiply_2 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_operator_multiply_3, &detoured_operator_multiply_3, reinterpret_cast<LPVOID*>(&p_original_operator_multiply_3)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for operator_multiply_3 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_operator_multiply_4, &detoured_operator_multiply_4, reinterpret_cast<LPVOID*>(&p_original_operator_multiply_4)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for operator_multiply_4 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_operator_multiply_6, &detoured_operator_multiply_6, reinterpret_cast<LPVOID*>(&p_original_operator_multiply_6)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for operator_multiply_6 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_operator_multiply_assign_1, &detoured_operator_multiply_assign_1, reinterpret_cast<LPVOID*>(&p_original_operator_multiply_assign_1)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for operator_multiply_assign_1 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_matrix_translate_1, &detoured_matrix_translate_1, reinterpret_cast<LPVOID*>(&p_original_matrix_translate_1)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for matrix_translate_1 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_matrix_scale_1, &detoured_matrix_scale_1, reinterpret_cast<LPVOID*>(&p_original_matrix_scale_1)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for matrix_scale_1 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_matrix_scale_2, &detoured_matrix_scale_2, reinterpret_cast<LPVOID*>(&p_original_matrix_scale_2)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for matrix_scale_2 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_fun_0x7be490, &detoured_fun_0x7be490, reinterpret_cast<LPVOID*>(&p_original_fun_0x7be490)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for fun_0x7be490 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_fun_0x7bdfc0, &detoured_fun_0x7bdfc0, reinterpret_cast<LPVOID*>(&p_original_fun_0x7bdfc0)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for fun_0x7bdfc0 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_matrix_rotate_1, &detoured_matrix_rotate_1, reinterpret_cast<LPVOID*>(&p_original_matrix_rotate_1)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for matrix_rotate_1 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_transformAABox, &detoured_transformAABox, reinterpret_cast<LPVOID*>(&p_original_transformAABox)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for transformAABox function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_lua_sqrt, &detoured_lua_sqrt, reinterpret_cast<LPVOID*>(&p_original_lua_sqrt)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for lua_sqrt function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (ERMS) {
-            if (MH_CreateHook(p_blit_hub, &detoured_blit_hub, reinterpret_cast<LPVOID*>(&p_original_blit_hub)) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for blit_hub function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-        }
-        if (MH_CreateHook(p_squaredMagnitude, &detoured_squaredMagnitude, reinterpret_cast<LPVOID*>(&p_original_squaredMagnitude)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for squaredMagnitude function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_calculatePlaneNormal, &detoured_calculatePlaneNormal, reinterpret_cast<LPVOID*>(&p_original_calculatePlaneNormal)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for calculatePlaneNormal function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_crossProduct, &detoured_crossProduct, reinterpret_cast<LPVOID*>(&p_original_crossProduct)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for crossProduct function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_dotProduct, &detoured_dotProduct, reinterpret_cast<LPVOID*>(&p_original_dotProduct)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for dotProduct function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_evaluatePolynomial, &detoured_evaluatePolynomial, reinterpret_cast<LPVOID*>(&p_original_evaluatePolynomial)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for evaluatePolynomial function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHookApiEx(L"KERNEL32.DLL", "EnterCriticalSection", &detoured_enterCriticalSection, reinterpret_cast<LPVOID*>(&p_original_enterCriticalSection), reinterpret_cast<LPVOID*>(&p_enterCriticalSection)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for EnterCriticalSection function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
         if (MH_CreateHook(p_sceneEnd, &detoured_sceneEnd, reinterpret_cast<LPVOID*>(&p_original_sceneEnd)) != MH_OK) {
             MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for sceneEnd function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
             return FALSE;
@@ -840,10 +748,6 @@ BOOL APIENTRY DllMain(HMODULE hModule,
         }
         if (MH_CreateHook(p_sceneBegin, &detoured_sceneBegin, reinterpret_cast<LPVOID*>(&p_original_sceneBegin)) != MH_OK) {
             MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for sceneBegin function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_fun_0x7c29f0, &detoured_fun_0x7c29f0, reinterpret_cast<LPVOID*>(&p_original_fun_0x7c29f0)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for fun_0x7c29f0 function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
             return FALSE;
         }
         if (MH_CreateHook(p_releaseD3dResources, &detoured_releaseD3dResources, reinterpret_cast<LPVOID*>(&p_original_releaseD3dResources)) != MH_OK) {
@@ -878,10 +782,6 @@ BOOL APIENTRY DllMain(HMODULE hModule,
                 MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for releaseD3dResources function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
                 return FALSE;
             }
-            if (MH_RemoveHook(p_fun_0x7c29f0) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for fun_0x7c29f0 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
             if (MH_RemoveHook(p_sceneBegin) != MH_OK) {
                 MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for sceneBegin function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
                 return FALSE;
@@ -892,92 +792,6 @@ BOOL APIENTRY DllMain(HMODULE hModule,
             }
             if (MH_RemoveHook(p_sceneEnd) != MH_OK) {
                 MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for sceneEnd function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_enterCriticalSection) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for EnterCriticalSection function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_evaluatePolynomial) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for dotProduct function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_dotProduct) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for dotProduct function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_crossProduct) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for crossProduct function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_calculatePlaneNormal) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for calculatePlaneNormal function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_squaredMagnitude) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for squaredMagnitude function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (ERMS) {
-                if (MH_RemoveHook(p_blit_hub) != MH_OK) {
-                    MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for blit_hub function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                    return FALSE;
-                }
-            }
-            if (MH_RemoveHook(p_lua_sqrt) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for lua_sqrt function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_transformAABox) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for transformAABox function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_matrix_rotate_1) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for matrix_rotate_1 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_fun_0x7bdfc0) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for fun_0x7bdfc0 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_fun_0x7be490) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for fun_0x7be490 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_matrix_scale_2) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for matrix_scale_2 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_matrix_scale_1) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for matrix_scale_1 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_matrix_translate_1) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for matrix_translate_1 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_operator_multiply_assign_1) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for operator_multiply_assign_1 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_operator_multiply_6) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for operator_multiply_6 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_operator_multiply_4) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for operator_multiply_4 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_operator_multiply_3) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for operator_multiply_3 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_operator_multiply_2) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for operator_multiply_2 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_operator_multiply_1) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for operator_multiply_1 function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
                 return FALSE;
             }
             if (MH_RemoveHook(p_weather_setType) != MH_OK) {

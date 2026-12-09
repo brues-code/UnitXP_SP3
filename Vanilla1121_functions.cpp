@@ -36,7 +36,6 @@ typedef int(__fastcall* LUA_NEXT)(void*, int);
 typedef void(__fastcall* LUA_PUSHVALUE)(void*, int);
 typedef void(__fastcall* LUA_REMOVE)(void*, int);
 typedef void(__fastcall* LUA_INSERT)(void*, int);
-typedef double(__fastcall* LUAL_CHECKNUMBER)(void*, int);
 
 
 // To get lua_State pointer
@@ -64,7 +63,6 @@ static auto p_lua_next = reinterpret_cast<LUA_NEXT>(0x6F4450);
 static auto p_lua_pushvalue = reinterpret_cast<LUA_PUSHVALUE>(0x6F3350);
 static auto p_lua_remove = reinterpret_cast<LUA_REMOVE>(0x6F30D0);
 static auto p_lua_insert = reinterpret_cast<LUA_INSERT>(0x6F31A0);
-static auto p_luaL_checknumber = reinterpret_cast<LUAL_CHECKNUMBER>(0x6f4c80);
 
 
 // WoW C function
@@ -155,9 +153,6 @@ int lua_isnumber(void* L, int index) {
 }
 int lua_isstring(void* L, int index) {
     return p_lua_isstring(L, index);
-}
-double luaL_checknumber(void* L, int index) {
-    return p_luaL_checknumber(L, index);
 }
 
 // Get GUID from UNIT_ID
@@ -996,25 +991,6 @@ void vanilla1121_unitEnable(uint32_t unit) {
     auto p_postEnableUnit = reinterpret_cast<ENABLEUNIT>(0x5fbe00);
     p_enableUnit(unit);
     p_postEnableUnit(unit);
-}
-
-C3Vector vectorFromFloatArray(const float* f) {
-    C3Vector result = {};
-    result.x = f[0];
-    result.y = f[1];
-    result.z = f[2];
-
-    return result;
-}
-
-C3Vector vectorFromFloatArrayByIndex(const uint32_t base, const uint16_t index) {
-    const float* f = reinterpret_cast<const float*>(base + index * 12u);
-    C3Vector result = {};
-    result.x = f[0];
-    result.y = f[1];
-    result.z = f[2];
-
-    return result;
 }
 
 C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b) {

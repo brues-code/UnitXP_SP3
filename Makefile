@@ -31,7 +31,6 @@ SRCS     =  \
             modernNameplateDistance.cpp \
             notifyOS.cpp \
             performanceProfiling.cpp \
-            polyfill.cpp \
             sceneBegin_sceneEnd.cpp \
             screenshot.cpp \
             stb_image_write.cpp \
