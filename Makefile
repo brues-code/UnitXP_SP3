@@ -23,7 +23,6 @@ SRCS     =  \
             editCamera.cpp \
             edit_CWorld_Intersect.cpp \
             FPScap.cpp \
-            gameEvent.cpp \
             gameQuit.cpp \
             hooks.cpp \
             gameSocket.cpp \

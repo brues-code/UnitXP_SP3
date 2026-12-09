@@ -189,6 +189,8 @@ bool vanilla1121_unitInCombat(uint32_t unit);
 double vanilla1121_unitCurrentHP(uint32_t unit);
 // Return -1 for error
 double vanilla1121_unitMaximumHP(uint32_t unit);
+// True from the client's world entry, which fires PLAYER_ENTERING_WORLD, to its world exit, which fires PLAYER_LEAVING_WORLD
+bool vanilla1121_inWorld();
 // Get in-game object type
 int vanilla1121_objectType(uint32_t targetObject);
 // Get unit's target. This function has a delay when switching target. I suspect its data reqires network commnication to server.

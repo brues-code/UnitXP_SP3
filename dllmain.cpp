@@ -29,7 +29,6 @@
 #include "FPScap.h"
 #include "weather.h"
 #include "sceneBegin_sceneEnd.h"
-#include "gameEvent.h"
 
 using namespace std;
 
@@ -118,31 +117,6 @@ static int __fastcall detoured_UnitXP(void* L) {
                 lua_pushnil(L);
                 return 1;
             }
-        }
-        else if (cmd == "onEvent") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "PLAYER_ENTERING_WORLD") {
-                onPlayerEnteringWorld();
-                lua_pushboolean(L, true);
-                return 1;
-            }
-            if (subcmd == "PLAYER_LEAVING_WORLD") {
-                onPlayerLeavingWorld();
-                lua_pushboolean(L, true);
-                return 1;
-            }
-            if (subcmd == "PLAYER_REGEN_ENABLED") {
-                onPlayerRegenEnabled();
-                lua_pushboolean(L, true);
-                return 1;
-            }
-            if (subcmd == "PLAYER_REGEN_DISABLED") {
-                onPlayerRegenDisabled();
-                lua_pushboolean(L, true);
-                return 1;
-            }
-            lua_pushnil(L);
-            return 1;
         }
         else if (cmd == "target") {
             string subcmd{ lua_tostring(L, 2) };

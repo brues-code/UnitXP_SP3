@@ -38,8 +38,6 @@ extern bool scene_needReloadFont;
 extern bool scene_fontsOnLost;
 extern bool scene_needRebuildSprite;
 extern bool scene_spriteOnLost;
-extern bool scene_needUnload;
-extern int scene_inWorld;
 void scene_init();
 void scene_end();
 void scene_unloadFonts();
@@ -50,5 +48,3 @@ void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, wo
 void scene_addCritText(std::string text, int r, int g, int b, int a);
 std::string scene_debugText();
 
-void scene_onPlayerEnteringWorld();
-void scene_onPlayerLeavingWorld();

@@ -28,8 +28,8 @@ static const UINT timerPrecision = 1u;
 
 void FPScap() {
     // It is reported that unlimited FPS would make the game load faster
-    // so we delay limiter till PLAYER_ENTERING_WORLD
-    if (scene_inWorld != 1) {
+    // so we delay limiter till the player is in the world
+    if (vanilla1121_inWorld() == false) {
         return;
     }
 

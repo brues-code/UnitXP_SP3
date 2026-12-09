@@ -36,9 +36,7 @@ static int scene_delayDetouredSceneEnd = 2;
 
 // There is one player reporting even with Gemini's delaying render, the game still froze on loading screen on Windows 10 22H2 with DirectX 9
 // His loading progress bar was stuck at a quite early stage ( less than 25% )
-// We try delaying until PLAYER_ENTERING_WORLD
-int scene_inWorld = 0;
-bool scene_needUnload = false;
+// We try delaying until the player is in the world (vanilla1121_inWorld)
 
 // It is observed that when using software cursor, sceneEnd() would be called twice per frame
 // However as nampower is also hooking into sceneEnd(), so we can't check RET address
@@ -271,7 +269,6 @@ void scene_unloadFonts() {
 static void scene_unload() {
     scene_unloadFonts();
     scene_unloadSprite();
-    scene_needUnload = false;
     scene_lastDXdevice = NULL;
     scene_needRebuildSprite = false;
     scene_needReloadFont = false;
@@ -429,9 +426,13 @@ static void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* edx, uint32
 
     if (ret == 0x5a1a27) {
         // We are at right after IDirect3DDevice9::Present()
-        if (scene_needUnload) {
+        // Leaving the world releases the fonts and the sprite; the first frame back in it builds them again
+        static bool wasInWorld = false;
+        const bool inWorld = vanilla1121_inWorld();
+        if (wasInWorld && inWorld == false) {
             scene_unload();
         }
+        wasInWorld = inWorld;
 
         if (gDevice == scene_lastDXdevice && gDevice->TestCooperativeLevel() == D3D_OK) {
             if (scene_needRebuildSprite || scene_needReloadFont) {
@@ -488,7 +489,7 @@ static void __fastcall detoured_releaseD3dResources(uint32_t self, void* edx, in
 typedef void(__fastcall* ENDSCENE)(uint32_t CGxDevice, void* edx);
 static ENDSCENE p_original_sceneEnd = NULL;
 static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
-    if (scene_inWorld != 1) {
+    if (vanilla1121_inWorld() == false) {
         p_original_sceneEnd(CGxDevice, edx);
         return;
     }
@@ -700,7 +701,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         return;
     }
 
-    if (scene_inWorld != 1) {
+    if (vanilla1121_inWorld() == false) {
         p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
@@ -797,7 +798,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
 }
 
 void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, worldText::FLOATING_DIRECTION direction) {
-    if (scene_inWorld != 1) {
+    if (vanilla1121_inWorld() == false) {
         return;
     }
     if (scene_isEnabled == false) {
@@ -820,7 +821,7 @@ void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, wo
 }
 
 void scene_addCritText(std::string text, int r, int g, int b, int a) {
-    if (scene_inWorld != 1) {
+    if (vanilla1121_inWorld() == false) {
         return;
     }
     if (scene_isEnabled == false) {
@@ -853,15 +854,6 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
     it->second.add(text, r, g, b, a);
 }
 
-void scene_onPlayerEnteringWorld() {
-    scene_inWorld = 1;
-}
-
-void scene_onPlayerLeavingWorld() {
-    scene_inWorld = 0;
-    scene_needUnload = true;
-}
-
 // CGxDevice::PresentFrame 0x592430: void __thiscall (CGxDevice* this, uint32_t mask)
 typedef void(__fastcall* PRESENTFRAME)(void* self, void* edx, int mask);
 static PRESENTFRAME p_original_gxDevice_scenePresent = NULL;
@@ -881,8 +873,8 @@ std::string scene_debugText() {
         }
     }
 
-    if (scene_inWorld != 1) {
-        ss << "Player is not in world (" << scene_inWorld << ")" << std::endl;
+    if (vanilla1121_inWorld() == false) {
+        ss << "Player is not in world" << std::endl;
     }
 
     LPDIRECT3DDEVICE9 gDevice = reinterpret_cast<LPDIRECT3DDEVICE9>(vanilla1121_d3dDevice(vanilla1121_gxDevice()));
