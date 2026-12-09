@@ -6,7 +6,8 @@
 #include <string>
 #include <random>
 
-typedef int(__fastcall* LUA_CFUNCTION)(void* L);
+#include "lua.h"
+
 
 typedef struct structC3Vector {
     float x = 0.0f;
@@ -95,45 +96,6 @@ enum MovementFlags
 // so that when camera hits ceiling, it doesn't cancel nameplates
 extern const float cameraIntersectBlur;
 
-// LUA language
-// basic types
-#define LUA_TNONE (-1)
-#define LUA_TNIL (0)
-#define LUA_TBOOLEAN (1)
-#define LUA_TLIGHTUSERDATA (2)
-#define LUA_TNUMBER (3)
-#define LUA_TSTRING (4)
-#define LUA_TTABLE (5)
-#define LUA_TFUNCTION (6)
-#define LUA_TUSERDATA (7)
-#define LUA_TTHREAD (8)
-// pseudo-indices
-#define LUA_REGISTRYINDEX (-10000)
-#define LUA_GLOBALSINDEX (-10001)
-
-// To get lua_State pointer
-void* GetContext(void);
-
-void lua_pushstring(void* L, std::string str);
-std::string lua_tostring(void* L, int index);
-double lua_tonumber(void* L, int index);
-int lua_toboolean(void* L, int index);
-int lua_gettop(void* L);
-void lua_pushnil(void* L);
-void lua_pushboolean(void* L, int boolean_value);
-void lua_pushnumber(void* L, double n);
-int lua_isnumber(void* L, int index);
-int lua_isstring(void* L, int index);
-int lua_type(void* L, int index);
-std::string lua_typename(void* L, int type);
-void lua_settop(void* L, int index);
-#define lua_pop(L,n) lua_settop(L, -(n)-1)
-void lua_pushvalue(void* L, int index);
-void lua_remove(void* L, int index);
-void lua_gettable(void* L, int index);
-int lua_next(void* L, int index);
-#define lua_getglobal(L, name) (lua_pushstring(L, name), lua_gettable(L, LUA_GLOBALSINDEX))
-int lua_pcall(void* L, int nArgs, int nResults, int errFunction);
 
 
 // The active player's GUID, which the object manager holds before the player's object exists; 0 out of the world

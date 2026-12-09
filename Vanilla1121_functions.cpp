@@ -10,50 +10,11 @@
 #include "distanceBetween.h"
 
 // Signatures/Prototypes
-typedef void(__fastcall* LUA_PUSHSTRING)(void* L, const char* s);
 typedef void(__fastcall* TARGET)(uint64_t* GUID);
 typedef bool(__thiscall* CANATTACK)(uint32_t self, uint32_t targetObj);
 typedef int(__fastcall* GETCREATURETYPE)(uint32_t obj);
 typedef uint32_t(__fastcall* GETACTIVECAMERA)(void);
-typedef void* (__fastcall* GETCONTEXT)(void);
-typedef void(__fastcall* LUA_PUSHNIL)(void* L);
-typedef void(__fastcall* LUA_PUSHBOOLEAN)(void* L, int boolean_value);
-typedef void(__fastcall* LUA_PUSHNUMBER)(void* L, double n);
-typedef double(__fastcall* LUA_TONUMBER)(void* L, int index);
-typedef int(__fastcall* LUA_ISNUMBER)(void* L, int index);
-typedef const char* (__fastcall* LUA_TOSTRING)(void* L, int index);
 typedef uint64_t(__fastcall* UNITGUID)(const char* unitID);
-typedef int(__fastcall* LUA_TYPE)(void* L, int);
-typedef const char* (__fastcall* LUA_TYPENAME)(void*, int);
-typedef void(__fastcall* LUA_SETTOP)(void*, int);
-typedef int(__fastcall* LUA_TOBOOLEAN)(void*, int);
-typedef void(__fastcall* LUA_GETTABLE)(void*, int);
-typedef int(__fastcall* LUA_NEXT)(void*, int);
-typedef void(__fastcall* LUA_PUSHVALUE)(void*, int);
-typedef void(__fastcall* LUA_REMOVE)(void*, int);
-
-
-// To get lua_State pointer
-static auto p_GetContext = reinterpret_cast<GETCONTEXT>(0x7040D0);
-
-// LUA language
-static auto p_lua_pushstring = reinterpret_cast<LUA_PUSHSTRING>(0x006F3890);
-static auto p_lua_tostring = reinterpret_cast<LUA_TOSTRING>(0x006F3690);
-static auto p_lua_gettop = reinterpret_cast<LUA_CFUNCTION>(0x006F3070);
-static auto p_lua_pushnil = reinterpret_cast<LUA_PUSHNIL>(0x006F37F0);
-static auto p_lua_pushboolean = reinterpret_cast<LUA_PUSHBOOLEAN>(0x006F39F0);
-static auto p_lua_pushnumber = reinterpret_cast<LUA_PUSHNUMBER>(0x006F3810);
-static auto p_lua_tonumber = reinterpret_cast<LUA_TONUMBER>(0x006F3620);
-static auto p_lua_isnumber = reinterpret_cast<LUA_ISNUMBER>(0x006F34D0);
-static auto p_lua_isstring = reinterpret_cast<LUA_ISNUMBER>(0x6F3510);
-static auto p_lua_type = reinterpret_cast<LUA_TYPE>(0x6F3400);
-static auto p_lua_typename = reinterpret_cast<LUA_TYPENAME>(0x6F3480);
-static auto p_lua_settop = reinterpret_cast<LUA_SETTOP>(0x6F3080);
-static auto p_lua_toboolean = reinterpret_cast<LUA_TOBOOLEAN>(0x6F3660);
-static auto p_lua_gettable = reinterpret_cast<LUA_GETTABLE>(0x6F3A40);
-static auto p_lua_next = reinterpret_cast<LUA_NEXT>(0x6F4450);
-static auto p_lua_pushvalue = reinterpret_cast<LUA_PUSHVALUE>(0x6F3350);
-static auto p_lua_remove = reinterpret_cast<LUA_REMOVE>(0x6F30D0);
 
 
 // WoW C function
@@ -101,78 +62,6 @@ static uint32_t vanilla1121_unitMountDisplayID(uint32_t unit) {
 
 static uint32_t vanilla1121_unitMovementFlags(uint32_t unit) {
     return *reinterpret_cast<uint32_t*>(vanilla1121_unitCMovement(unit) + 0x40);
-}
-
-// To get lua_State pointer
-void* GetContext(void) {
-    void* result = p_GetContext();
-    if (result == NULL || (reinterpret_cast<uintptr_t>(result) & 1) != 0) {
-        MessageBoxW(NULL, L"Somehow, the Lua state is NULL. Game would crash soon.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-    }
-    return result;
-}
-
-// LUA language
-void lua_pushstring(void* L, std::string str) {
-    p_lua_pushstring(L, str.data());
-    return;
-}
-std::string lua_tostring(void* L, int index) {
-    // This pointer can not directly return to other function.
-    // According to https://www.lua.org/manual/5.0/manual.html
-    // "Because Lua has garbage collection, there is no guarantee that the pointer returned by lua_tostring will be valid after the corresponding value is removed from the stack."
-    // "If you need the string after the current function returns, then you should duplicate it or put it into the registry (see 3.18). "
-    const char* ptr = p_lua_tostring(L, index);
-
-    if (!ptr) {
-        return "";
-    }
-
-    std::string result{ ptr };
-    return result;
-}
-int lua_type(void* L, int index) {
-    return p_lua_type(L, index);
-}
-std::string lua_typename(void* L, int type) {
-    const char* ptr = p_lua_typename(L, type);
-    if (ptr) {
-        std::string result{ ptr };
-        return result;
-    }
-    else {
-        return "";
-    }
-}
-int lua_gettop(void* L) {
-    return p_lua_gettop(L);
-}
-void lua_settop(void* L, int index) {
-    return p_lua_settop(L, index);
-}
-void lua_pushnil(void* L) {
-    p_lua_pushnil(L);
-    return;
-}
-void lua_pushboolean(void* L, int boolean_value) {
-    p_lua_pushboolean(L, boolean_value);
-    return;
-}
-void lua_pushnumber(void* L, double n) {
-    p_lua_pushnumber(L, n);
-    return;
-}
-double lua_tonumber(void* L, int index) {
-    return p_lua_tonumber(L, index);
-}
-int lua_toboolean(void* L, int index) {
-    return p_lua_toboolean(L, index);
-}
-int lua_isnumber(void* L, int index) {
-    return p_lua_isnumber(L, index);
-}
-int lua_isstring(void* L, int index) {
-    return p_lua_isstring(L, index);
 }
 
 uint64_t vanilla1121_playerGUID() {
@@ -630,22 +519,6 @@ float angleBetweenVectors(C3Vector& a, C3Vector& b) {
     }
 }
 
-void lua_gettable(void* L, int index) {
-    return p_lua_gettable(L, index);
-}
-
-int lua_next(void* L, int index) {
-    return p_lua_next(L, index);
-}
-
-void lua_pushvalue(void* L, int index) {
-    return p_lua_pushvalue(L, index);
-}
-
-void lua_remove(void* L, int index) {
-    return p_lua_remove(L, index);
-}
-
 float vanilla1121_unitCollisionBoxHeight(uint32_t unit) {
     return *reinterpret_cast<float*>(vanilla1121_unitCMovement(unit) + 0xb4);
 }
@@ -807,12 +680,6 @@ void vanilla1121_luaEnd(const uint32_t savedExecutionStateToRestore) {
 uint32_t vanilla1121_luaExecutionState() {
     // Contributed by MarcelineVQ
     return *reinterpret_cast<uint32_t*>(0xCEEAC0);
-}
-
-int lua_pcall(void* L, int nArgs, int nResults, int errFunction) {
-    typedef int(__fastcall* LUA_PCALL)(void* L, int nArgs, int nResults, int errFunction);
-    auto p_lua_pcall = reinterpret_cast<LUA_PCALL>(0x6F41A0);
-    return p_lua_pcall(L, nArgs, nResults, errFunction);
 }
 
 static std::string getModuleNameFromAddress(uintptr_t addr) {
