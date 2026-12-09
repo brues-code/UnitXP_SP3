@@ -103,8 +103,8 @@ float UnitXP_distanceBetween(const uint64_t guid0, const uint64_t guid1, distanc
     }
 
     return UnitXP_distanceBetween(
-        reinterpret_cast<void*>(vanilla1121_getVisiableObject(guid0)),
-        reinterpret_cast<void*>(vanilla1121_getVisiableObject(guid1)),
+        reinterpret_cast<void*>(vanilla1121_unitObject(guid0)),
+        reinterpret_cast<void*>(vanilla1121_unitObject(guid1)),
         meter);
 }
 

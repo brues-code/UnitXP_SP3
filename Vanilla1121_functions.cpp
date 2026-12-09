@@ -234,13 +234,11 @@ bool CWorld_Intersect(const C3Vector* p1, const C3Vector* p2, C3Vector* intersec
     return result;
 }
 
-uint32_t vanilla1121_getVisiableObject(const uint64_t targetGUID) {
-    // In 0x464870 the significant 4 bytes of GUID is a hash bucket index, then double checked the lower 4 bytes for sure.
-    // It would be certainly faster than O(n)
-    typedef uint32_t(__fastcall* GETOBJECT_BYGUID)(uint64_t);
-    GETOBJECT_BYGUID getObject_byGUID = reinterpret_cast<GETOBJECT_BYGUID>(0x464870);
-
-    return getObject_byGUID(targetGUID);
+uint32_t vanilla1121_unitObject(const uint64_t guid) {
+    // ClntObjMgrObjectPtr 0x468460: void* __fastcall (uint32_t typeMask, const char* file, uint64_t guid, uint32_t line),
+    // the live object of a GUID when its type word shares a bit with the mask; 8 is a unit, which a player also is
+    typedef uint32_t(__fastcall* CLNTOBJMGROBJECTPTR)(uint32_t typeMask, const char* file, uint64_t guid, uint32_t line);
+    return reinterpret_cast<CLNTOBJMGROBJECTPTR>(0x468460)(8, __FILE__, guid, __LINE__);
 }
 
 
@@ -417,7 +415,7 @@ bool vanilla1121_isUnit(uint32_t object) {
 
 int vanilla1121_unitCanBeAttacked(uint32_t unit) {
     uint32_t target = unit;
-    uint32_t self = vanilla1121_getVisiableObject(vanilla1121_playerGUID());
+    uint32_t self = vanilla1121_unitObject(vanilla1121_playerGUID());
     if (target == 0 || self == 0) {
         return -1;
     }

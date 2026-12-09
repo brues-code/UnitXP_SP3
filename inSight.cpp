@@ -133,14 +133,12 @@ int UnitXP_behind(const void* mevoid, const void* mobvoid) {
     if (vanilla1121_objectType(unitMob) == OBJECT_TYPE_Unit && vanilla1121_unitInCombat(unitMob) && vanilla1121_unitIsMoving(unitMob) == false) {
         uint64_t mobTargetGUID = vanilla1121_unitTargetGUID(unitMob);
         if (mobTargetGUID > 0) {
-            uint32_t unitMobTarget = vanilla1121_getVisiableObject(mobTargetGUID);
-            if (unitMobTarget > 0 && (unitMobTarget & 1) == 0) {
-                if (vanilla1121_isUnit(unitMobTarget)) {
-                    C3Vector posMobTarget = vanilla1121_unitPosition(unitMobTarget);
-                    if (UnitXP_inSight(reinterpret_cast<void*>(unitMob), reinterpret_cast<void*>(unitMobTarget)) > 0) {
-                        vecForward.x = posMobTarget.x - posMob.x;
-                        vecForward.y = posMobTarget.y - posMob.y;
-                    }
+            uint32_t unitMobTarget = vanilla1121_unitObject(mobTargetGUID);
+            if (unitMobTarget != 0) {
+                C3Vector posMobTarget = vanilla1121_unitPosition(unitMobTarget);
+                if (UnitXP_inSight(reinterpret_cast<void*>(unitMob), reinterpret_cast<void*>(unitMobTarget)) > 0) {
+                    vecForward.x = posMobTarget.x - posMob.x;
+                    vecForward.y = posMobTarget.y - posMob.y;
                 }
             }
         }
@@ -172,8 +170,8 @@ int UnitXP_behind(const uint64_t guidMe, const uint64_t guidMob) {
         return -1;
     }
     return UnitXP_behind(
-        reinterpret_cast<void*>(vanilla1121_getVisiableObject(guidMe)),
-        reinterpret_cast<void*>(vanilla1121_getVisiableObject(guidMob)));
+        reinterpret_cast<void*>(vanilla1121_unitObject(guidMe)),
+        reinterpret_cast<void*>(vanilla1121_unitObject(guidMob)));
 }
 
 // return 0 for "not in sight"; 1 for "in sight"; -1 for error
@@ -251,7 +249,7 @@ int camera_inSight(uint64_t guid) {
     if (guid == 0) {
         return -1;
     }
-    return camera_inSight(reinterpret_cast<void*>(vanilla1121_getVisiableObject(guid)));
+    return camera_inSight(reinterpret_cast<void*>(vanilla1121_unitObject(guid)));
 }
 
 // return 0 for "not in sight"; 1 for "in sight"; -1 for error
@@ -299,8 +297,8 @@ int UnitXP_inSight(const uint64_t guid0, const uint64_t guid1) {
         return true;
     }
     return UnitXP_inSight(
-        reinterpret_cast<void*>(vanilla1121_getVisiableObject(guid0)),
-        reinterpret_cast<void*>(vanilla1121_getVisiableObject(guid1)));
+        reinterpret_cast<void*>(vanilla1121_unitObject(guid0)),
+        reinterpret_cast<void*>(vanilla1121_unitObject(guid1)));
 }
 
 // return 0 for "not in sight"; 1 for "in sight"; -1 for error

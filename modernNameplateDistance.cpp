@@ -148,8 +148,8 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
             uint32_t next_item = *reinterpret_cast<uint32_t*>(nameplate_item + 0x4e0);
             uint64_t guidUnderNameplate = *reinterpret_cast<uint64_t*>(nameplate_item + 0x4e8);
 
-            uint32_t unitUnderNameplate = vanilla1121_getVisiableObject(guidUnderNameplate);
-            if (vanilla1121_isUnit(unitUnderNameplate) && shouldHaveNameplate(reinterpret_cast<void*>(unitUnderNameplate)) == 0) {
+            uint32_t unitUnderNameplate = vanilla1121_unitObject(guidUnderNameplate);
+            if (unitUnderNameplate != 0 && shouldHaveNameplate(reinterpret_cast<void*>(unitUnderNameplate)) == 0) {
                 p_releaseNamePlate(unitUnderNameplate);
             }
 

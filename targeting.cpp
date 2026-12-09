@@ -30,14 +30,12 @@ struct EnemyScan {
 // fights with the in-combat filter on, a creature only when it fights too.
 static int __fastcall collectEnemy(void* context, void* edx, uint64_t guid) {
     auto& scan = *static_cast<EnemyScan*>(context);
-    const uint32_t unit = vanilla1121_getVisiableObject(guid);
-
-    // As of https://github.com/allfoxwy/UnitXP_SP3/issues/5
-    // Some in-game objects on battlegrounds can not give a position as a Unit
-    const int type = vanilla1121_objectType(unit);
-    if (type != OBJECT_TYPE_Player && type != OBJECT_TYPE_Unit) {
+    // Only units and players, which have a position (issue #5: other objects on battlegrounds have none)
+    const uint32_t unit = vanilla1121_unitObject(guid);
+    if (unit == 0) {
         return 1;
     }
+    const int type = vanilla1121_objectType(unit);
 
     const bool inCombat = vanilla1121_unitInCombat(unit);
     if ((type == OBJECT_TYPE_Player || vanilla1121_unitIsControlledByPlayer(unit) == 0)
@@ -52,7 +50,7 @@ static int __fastcall collectEnemy(void* context, void* edx, uint64_t guid) {
 }
 
 static uint32_t playerUnit() {
-    return vanilla1121_getVisiableObject(vanilla1121_playerGUID());
+    return vanilla1121_unitObject(vanilla1121_playerGUID());
 }
 
 static vector<uint32_t> enemiesInCone() {

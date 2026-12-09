@@ -91,11 +91,8 @@ static float __stdcall detoured_cosineInterpolate(float start, float end, float 
 static float cameraUnitEyeHeight(const uint32_t camera) {
     float cameraTargetZ = *reinterpret_cast<float*>(camera + 0x17c);
 
-    uint32_t lookingAtUnit = vanilla1121_getVisiableObject(vanilla1121_getCameraLookingAtGUID(camera));
+    uint32_t lookingAtUnit = vanilla1121_unitObject(vanilla1121_getCameraLookingAtGUID(camera));
     if (lookingAtUnit == 0) {
-        return 0.0f;
-    }
-    if (vanilla1121_isUnit(lookingAtUnit) == false) {
         return 0.0f;
     }
 
@@ -167,7 +164,7 @@ static C3Vector cameraTranslate(const uint32_t camera, float horizontalDelta, fl
     C3Vector a = vanilla1121_getCameraPosition(camera);
     C3Vector result = a;
 
-    uint32_t lookingAtUnit = vanilla1121_getVisiableObject(vanilla1121_getCameraLookingAtGUID(camera));
+    uint32_t lookingAtUnit = vanilla1121_unitObject(vanilla1121_getCameraLookingAtGUID(camera));
     if (lookingAtUnit == 0) {
         return result;
     }
@@ -382,9 +379,8 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
         cameraOriginalPosition = vanilla1121_getCameraPosition(camera);
         cameraOriginalForwardVector = vanilla1121_getCameraForwardVector(camera);
 
-        uint32_t u = vanilla1121_getVisiableObject(vanilla1121_getCameraLookingAtGUID(camera));
-        if (u > 0 &&
-            vanilla1121_isUnit(u)) {
+        uint32_t u = vanilla1121_unitObject(vanilla1121_getCameraLookingAtGUID(camera));
+        if (u != 0) {
 
             cameraTranslatedPosition = cameraTranslate(camera, cameraHorizontalAddend, cameraVerticalAddend);
 
@@ -484,7 +480,7 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
             if (cameraFollowTarget) {
                 uint64_t targetGUID = vanilla1121_targetGUID();
                 if (targetGUID > 0) {
-                    uint32_t t = vanilla1121_getVisiableObject(targetGUID);
+                    uint32_t t = vanilla1121_unitObject(targetGUID);
                     if (t > 0 &&
                         ((vanilla1121_objectType(t) == OBJECT_TYPE_Player && vanilla1121_unitCanBeAttacked(t) == 0) || (vanilla1121_objectType(t) == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(t) == 0))) {
                         if (UnitXP_distanceBetween("player", "target", METER_RANGED) < 50.0f

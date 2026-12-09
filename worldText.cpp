@@ -80,11 +80,8 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
         return -1;
     }
 
-    uint32_t stickTo = vanilla1121_getVisiableObject(m_stickToGUID);
+    uint32_t stickTo = vanilla1121_unitObject(m_stickToGUID);
     if (stickTo == 0) {
-        return 0;
-    }
-    if (vanilla1121_isUnit(stickTo) == false) {
         return 0;
     }
 
@@ -105,8 +102,8 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
 
     if (m_stickToGUID != m_playerGUID) {
         C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
-        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_getVisiableObject(m_playerGUID));
-        C3Vector targetPos = vanilla1121_unitPosition(vanilla1121_getVisiableObject(m_stickToGUID));
+        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_playerGUID));
+        C3Vector targetPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_stickToGUID));
 
         float perspectiveOffset = static_cast<float>(m_nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, targetPos));
         p.y -= perspectiveOffset;
@@ -242,11 +239,8 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         return -1;
     }
 
-    uint32_t stickTo = vanilla1121_getVisiableObject(m_stickToGUID);
+    uint32_t stickTo = vanilla1121_unitObject(m_stickToGUID);
     if (stickTo == 0) {
-        return 0;
-    }
-    if (vanilla1121_isUnit(stickTo) == false) {
         return 0;
     }
 
@@ -267,8 +261,8 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
 
     if (m_stickToGUID != m_playerGUID) {
         C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
-        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_getVisiableObject(m_playerGUID));
-        C3Vector targetPos = vanilla1121_unitPosition(vanilla1121_getVisiableObject(m_stickToGUID));
+        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_playerGUID));
+        C3Vector targetPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_stickToGUID));
 
         float perspectiveOffset = static_cast<float>(m_nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, targetPos));
         screenPos.y -= perspectiveOffset;
