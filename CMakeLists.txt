@@ -76,5 +76,9 @@ embed_addon(
 target_compile_options(UnitXP_SP3 PRIVATE /O1 /Zi /Zc:__cplusplus /utf-8)
 target_link_options(UnitXP_SP3 PRIVATE /DEBUG /OPT:REF /OPT:ICF)
 
+# Compile every source file as its own parallel job (MSBuild's MultiToolTask); without it MSBuild
+# compiles a project's files one after another.
+set_target_properties(UnitXP_SP3 minhook PROPERTIES VS_GLOBAL_UseMultiToolTask true)
+
 install(TARGETS UnitXP_SP3 RUNTIME DESTINATION "${CMAKE_INSTALL_PREFIX}")
 install(FILES $<TARGET_PDB_FILE:UnitXP_SP3> DESTINATION "${CMAKE_INSTALL_PREFIX}")
