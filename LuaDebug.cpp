@@ -94,6 +94,13 @@ static int LuaDebug_recvString(std::string& str) {
     return 1;
 }
 
+// A local's or upvalue's name, or "0NULL" for none: no Lua identifier begins with a digit
+static std::string nameOrNull(const char* name) {
+    return name != NULL ? name : "0NULL";
+}
+
+static std::string lua_todebugstring(void* L, int index);
+
 void __fastcall LuaDebug_hook(void* L, lua_Debug* active_record) {
 
     if (debuggerSocket == INVALID_SOCKET) {
@@ -245,7 +252,7 @@ void __fastcall LuaDebug_hook(void* L, lua_Debug* active_record) {
                 LuaDebug_recvInteger(i);
 
                 if (current_stack_item) {
-                    LuaDebug_sendString(lua_getlocal(L, current_stack_item, i));
+                    LuaDebug_sendString(nameOrNull(lua_getlocal(L, current_stack_item, i)));
                 }
                 else {
                     // we send 0 as head because Lua identifier won't begin with a digit
@@ -259,7 +266,7 @@ void __fastcall LuaDebug_hook(void* L, lua_Debug* active_record) {
 
                 if (current_stack_item) {
                     if (0 != lua_getinfo(L, "f", current_stack_item)) {
-                        std::string result = lua_getupvalue(L, -1, i);
+                        std::string result = nameOrNull(lua_getupvalue(L, -1, i));
 
                         // lua_getinfo("f") would push the function onto stack
                         if (result != "0NULL") {
@@ -418,114 +425,8 @@ void LuaDebug_end(void* L) {
     }
 }
 
-int lua_getstack(void* L, int level, lua_Debug* ar) {
-    typedef int(__fastcall* LUA_GETSTACK)(void*, int, lua_Debug*);
-    auto p_lua_getstack = reinterpret_cast<LUA_GETSTACK>(0x6fbaa0);
-
-    return p_lua_getstack(L, level, ar);
-}
-
-int lua_getinfo(void* L, std::string what, lua_Debug* ar) {
-    typedef int(__fastcall* LUA_GETINFO)(void*, const char*, lua_Debug*);
-    auto p_lua_getinfo = reinterpret_cast<LUA_GETINFO>(0x6fbc70);
-
-    return p_lua_getinfo(L, what.data(), ar);
-}
-
-std::string lua_getlocal(void* L, const lua_Debug* ar, int n) {
-    typedef const char* (__fastcall* LUA_GETLOCAL)(void*, const lua_Debug*, int);
-    auto p_lua_getlocal = reinterpret_cast<LUA_GETLOCAL>(0x6fbb20);
-
-    const char* p_result = p_lua_getlocal(L, ar, n);
-    if (p_result == NULL) {
-        // we send 0 as head because Lua identifier won't begin with a digit
-        return "0NULL";
-    }
-
-    std::string result{ p_result };
-    return result;
-}
-
-std::string lua_setlocal(void* L, const lua_Debug* ar, int n) {
-    typedef const char* (__fastcall* LUA_SETLOCAL)(void*, const lua_Debug*, int);
-    auto p_lua_setlocal = reinterpret_cast<LUA_SETLOCAL>(0x6fbbb0);
-
-    const char* p_result = p_lua_setlocal(L, ar, n);
-    if (p_result == NULL) {
-        // we send 0 as head because Lua identifier won't begin with a digit
-        return "0NULL";
-    }
-
-    std::string result{ p_result };
-    return result;
-}
-
-std::string lua_getupvalue(void* L, int funcindex, int n) {
-    typedef const char* (__fastcall* LUA_GETUPVALUE)(void*, int, int);
-    auto p_lua_getupvalue = reinterpret_cast<LUA_GETUPVALUE>(0x6f4660);
-
-    const char* p_result = p_lua_getupvalue(L, funcindex, n);
-    if (p_result == NULL) {
-        // we send 0 as head because Lua identifier won't begin with a digit
-        return "0NULL";
-    }
-
-    std::string result{ p_result };
-    return result;
-}
-
-std::string lua_setupvalue(void* L, int funcindex, int n) {
-    typedef const char* (__fastcall* LUA_SETUPVALUE)(void*, int, int);
-    auto p_lua_setupvalue = reinterpret_cast<LUA_SETUPVALUE>(0x6f47b0);
-
-    const char* p_result = p_lua_setupvalue(L, funcindex, n);
-    if (p_result == NULL) {
-        // we send 0 as head because Lua identifier won't begin with a digit
-        return "0NULL";
-    }
-
-    std::string result{ p_result };
-    return result;
-}
-
-int lua_sethook(void* L, lua_Hook func, int mask, int count) {
-    typedef int(__fastcall* LUA_SETHOOK)(void*, lua_Hook, int, int);
-    auto p_lua_sethook = reinterpret_cast<LUA_SETHOOK>(0x6fba40);
-
-    return p_lua_sethook(L, func, mask, count);
-}
-
-lua_Hook lua_gethook(void* L) {
-    uint32_t ptr = reinterpret_cast<uint32_t>(L);
-    return *reinterpret_cast<lua_Hook*>(ptr + 0x3c);
-}
-
-int lua_gethookmask(void* L) {
-    uint32_t ptr = reinterpret_cast<uint32_t>(L);
-
-    // Lua saves hookmask as a byte, but lua_gethookmask return an int
-    return *reinterpret_cast<uint8_t*>(ptr + 0x30);
-}
-
-void lua_getfenv(void* L, int index) {
-    typedef void(__fastcall* LUA_GETFENV)(void*, int);
-    auto p_lua_getfenv = reinterpret_cast<LUA_GETFENV>(0x6F3D50);
-
-    p_lua_getfenv(L, index);
-    return;
-}
-
-int lua_setfenv(void* L, int index) {
-    typedef int(__fastcall* LUA_SETFENV)(void*, int);
-    auto p_lua_setfenv = reinterpret_cast<LUA_SETFENV>(0x6F40D0);
-
-    return p_lua_setfenv(L, index);
-}
-
-std::string lua_todebugstring(void* L, int index) {
-    typedef void* (__fastcall* LUA_TOPOINTER)(void*, int);
-    auto p_lua_topointer = reinterpret_cast<LUA_TOPOINTER>(0x6F3790);
-
+// A string representation of a Lua value, for the debugger
+static std::string lua_todebugstring(void* L, int index) {
     std::stringstream ss{};
     int type = lua_type(L, index);
 
@@ -544,7 +445,7 @@ std::string lua_todebugstring(void* L, int index) {
     case LUA_TUSERDATA:
     case LUA_TLIGHTUSERDATA:
     {
-        uintptr_t ptr = reinterpret_cast<uintptr_t>(p_lua_topointer(L, index));
+        uintptr_t ptr = reinterpret_cast<uintptr_t>(lua_topointer(L, index));
         ss << "0x" << std::uppercase << std::hex << ptr;
     }
     break;
