@@ -825,21 +825,15 @@ uint32_t vanilla1121_gameLocale() {
     return *reinterpret_cast<uint32_t*>(0xc0e080);
 }
 
-std::string vanilla1121_getCVar(const std::string& name) {
-    if (name.length() == 0) {
-        return "";
-    }
-
-    typedef uint32_t(__fastcall* GETCVAR)(const char* name);
-    auto p_getCVar = reinterpret_cast<GETCVAR>(0x63dec0);
-
-    uint32_t cvar = p_getCVar(name.c_str());
+float vanilla1121_cvarFloat(const char* name, float fallback) {
+    // CVar::LookupVisible 0x63dec0, which takes the name in ecx
+    typedef uint32_t(__fastcall* CVAR_LOOKUPVISIBLE)(const char* name);
+    const uint32_t cvar = reinterpret_cast<CVAR_LOOKUPVISIBLE>(0x63dec0)(name);
     if (cvar == 0) {
-        return "";
+        return fallback;
     }
-
-    std::string result{ *reinterpret_cast<char**>(cvar + 0x20) };
-    return result;
+    // CVar::m_floatValue
+    return *reinterpret_cast<const float*>(cvar + 0x24);
 }
 
 uint64_t vanilla1121_unitGUID(uint32_t unit) {

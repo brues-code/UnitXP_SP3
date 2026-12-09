@@ -14,6 +14,17 @@ const int worldText::animationFPS = 180;
 uint64_t worldText::Floating::m_instanceCount = 0;
 double worldText::nameplateHeight = 55.0f;
 
+// The interface scale: uiScale while useUiScale is on, else 1
+static float interfaceScale() {
+    if (vanilla1121_cvarFloat("useUiScale", 0.0f) > 0.0f) {
+        const float scale = vanilla1121_cvarFloat("uiScale", 1.0f);
+        if (scale > 0.0f) {
+            return scale;
+        }
+    }
+    return 1.0f;
+}
+
 worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
     m_text = text;
     m_stickToGUID = stickToGUID;
@@ -41,11 +52,7 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
     m_offsetY = 0;
     m_offsetX = 0;
 
-    float useScale = std::stof(vanilla1121_getCVar("useUiScale"));
-    float uiScale = 1.0f;
-    if (useScale > 0.0f) {
-        uiScale = std::stof(vanilla1121_getCVar("uiScale"));
-    }
+    const float uiScale = interfaceScale();
 
     RECT winSize = vanilla1121_gameClientRect();
 
@@ -203,11 +210,7 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     m_shadowWeight = 2;
     m_fontDraw = m_fontNormal;
 
-    float useScale = std::stof(vanilla1121_getCVar("useUiScale"));
-    float uiScale = 1.0f;
-    if (useScale > 0.0f) {
-        uiScale = std::stof(vanilla1121_getCVar("uiScale"));
-    }
+    const float uiScale = interfaceScale();
 
     RECT winSize = vanilla1121_gameClientRect();
 

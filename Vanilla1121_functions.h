@@ -223,8 +223,8 @@ RECT vanilla1121_gameClientRect();
 bool vanilla1121_gameInForeground();
 C3Vector vanilla1121_worldToScreen(C3Vector& world);
 uint32_t vanilla1121_gameLocale();
-// Return empty string for error
-std::string vanilla1121_getCVar(const std::string& name);
+// The value of a script-visible CVar as a float, or fallback when there is none of that name
+float vanilla1121_cvarFloat(const char* name, float fallback);
 // Get the global GxDevice
 uint32_t vanilla1121_gxDevice();
 // Get DirectX 9 device from GxDevice
