@@ -1,0 +1,672 @@
+﻿#define _USE_MATH_DEFINES
+
+#include <cmath>
+#include <sstream>
+
+#include "Vanilla1121_functions.h"
+#include "edit_CWorld_Intersect.h"
+#include "utf8_to_utf16.h"
+#include "performanceProfiling.h"
+#include "distanceBetween.h"
+
+// Signatures/Prototypes
+typedef void(__fastcall* TARGET)(uint64_t* GUID);
+typedef bool(__thiscall* CANATTACK)(uint32_t self, uint32_t targetObj);
+typedef int(__fastcall* GETCREATURETYPE)(uint32_t obj);
+typedef uint32_t(__fastcall* GETACTIVECAMERA)(void);
+typedef uint64_t(__fastcall* UNITGUID)(const char* unitID);
+
+
+// WoW C function
+static auto p_UnitGUID = reinterpret_cast<UNITGUID>(0x00515970);
+static auto p_Target = reinterpret_cast<TARGET>(0x489a40);
+static auto p_CanAttack = reinterpret_cast<CANATTACK>(0x606980);
+static auto p_getCreatureType = reinterpret_cast<GETCREATURETYPE>(0x605570);
+static auto p_getCamera = reinterpret_cast<GETACTIVECAMERA>(0x4818F0);
+
+const float cameraIntersectBlur = 0.01f;
+
+std::mt19937 rnd(std::random_device{}());
+
+const float fltTolerance = 1e-5f;
+
+// The unit's field block, the descriptor CGUnit_C holds at +0x110; 0 for none
+static uint32_t unitFields(uint32_t unit) {
+    if (unit == 0) {
+        return 0;
+    }
+    const uint32_t fields = *reinterpret_cast<uint32_t*>(unit + 0x110);
+    return (fields & 1) != 0 ? 0 : fields;
+}
+
+static uint32_t vanilla1121_unitCMovement(uint32_t unit) {
+    return *reinterpret_cast<uint32_t*>(unit + 0x118);
+}
+
+static uint32_t vanilla1121_worldFrame() {
+    return *reinterpret_cast<uint32_t*>(0xb4b2bc);
+}
+
+static float vectorDotProduct(const C3Vector& a, const C3Vector& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+static uint32_t vanilla1121_unitMountDisplayID(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return 0;
+    }
+
+    return *reinterpret_cast<uint32_t*>(attr + 0x1fc);
+}
+
+static uint32_t vanilla1121_unitMovementFlags(uint32_t unit) {
+    return *reinterpret_cast<uint32_t*>(vanilla1121_unitCMovement(unit) + 0x40);
+}
+
+uint64_t vanilla1121_playerGUID() {
+    // ClntObjMgrGetActivePlayer 0x468550: uint64_t __cdecl (void)
+    typedef uint64_t(__cdecl* CLNTOBJMGRGETACTIVEPLAYER)(void);
+    return reinterpret_cast<CLNTOBJMGRGETACTIVEPLAYER>(0x468550)();
+}
+
+uint64_t vanilla1121_targetGUID() {
+    // s_targetGuid, which CGGameUI::Target sets
+    return *reinterpret_cast<const uint64_t*>(0xb4e2d8);
+}
+
+// Get GUID from UNIT_ID
+uint64_t vanilla1121_unitGUID(const char* unitID) {
+    return p_UnitGUID(unitID);
+}
+
+uint64_t vanilla1121_unitGUID(const std::string& unit) {
+    if (unit.find(u8"0x") == unit.npos) {
+        return vanilla1121_unitGUID(unit.c_str());
+    }
+
+    uint64_t guid = 0;
+    std::stringstream ss{ unit };
+    ss >> std::hex >> guid;
+    return ss.fail() ? 0 : guid;
+}
+
+bool CWorld_Intersect(const C3Vector* p1, const C3Vector* p2, C3Vector* intersectPoint, float* distance, uint32_t intersectFlag) {
+    // The common knowledge of flag is 0x100171 or 0x100111:
+    // *- 0x100171 would cause game crash in some dungeon.
+    // *- 0x100111 works well.
+
+    // Internet says distance needed to be initialized to 1.0f
+    *distance = 1.0f;
+    *intersectPoint = {};
+
+    // I witnessed 1 crash without distance guard.
+    const float distanceGuard = 150.0f;
+    float checkDistance = UnitXP_distanceBetween(*p1, *p2);
+    if (checkDistance > distanceGuard) {
+        *distance = 0.5f;
+        intersectPoint->x = (p2->x + p1->x) / 2;
+        intersectPoint->y = (p2->y + p1->y) / 2;
+        intersectPoint->z = (p2->z + p1->z) / 2;
+        return true;
+    }
+    if (checkDistance <= fltTolerance) {
+        return false;
+    }
+
+    PerfScope perf(PERF_INTERSECT);
+    return p_CWorld_Intersect(p1, p2, 0, intersectPoint, distance, intersectFlag);
+}
+
+uint32_t vanilla1121_unitObject(const uint64_t guid) {
+    // ClntObjMgrObjectPtr 0x468460: void* __fastcall (uint32_t typeMask, const char* file, uint64_t guid, uint32_t line),
+    // the live object of a GUID when its type word shares a bit with the mask; 8 is a unit, which a player also is
+    typedef uint32_t(__fastcall* CLNTOBJMGROBJECTPTR)(uint32_t typeMask, const char* file, uint64_t guid, uint32_t line);
+    return reinterpret_cast<CLNTOBJMGROBJECTPTR>(0x468460)(8, __FILE__, guid, __LINE__);
+}
+
+
+// This implementation is from 0x50e9ce
+// It would lead to float * __thiscall CGUnit_GetPosition_0x5f1f10(void *this,float *returnC3Vector)
+C3Vector vanilla1121_unitPosition(uint32_t unit) {
+    C3Vector result = {};
+
+    if (unit == 0 || (unit & 1) != 0) {
+        return result;
+    }
+
+    uint32_t memberFunctions = *reinterpret_cast<uint32_t*>(unit);
+    if (memberFunctions == 0 || (memberFunctions & 1) != 0) {
+        return result;
+    }
+
+    uint32_t getPositionPtr = *reinterpret_cast<uint32_t*>(memberFunctions + 0x14);
+    if (getPositionPtr == 0 || (getPositionPtr & 1) != 0) {
+        return result;
+    }
+
+    typedef C3Vector* (__thiscall* UNIT_GETPOSITION)(uint32_t, C3Vector*);
+    UNIT_GETPOSITION p_getPosition = reinterpret_cast<UNIT_GETPOSITION>(getPositionPtr);
+    p_getPosition(unit, &result);
+
+    return result;
+}
+
+float vanilla1121_unitFacing(uint32_t unit) {
+    return *reinterpret_cast<float*>(vanilla1121_unitCMovement(unit) + 0x1c);
+}
+
+bool vanilla1121_unitIsMoving(uint32_t unit) {
+    return (vanilla1121_unitMovementFlags(unit) & MOVEFLAG_MASK_MOVING_OR_TURN) > 0;
+}
+
+bool vanilla1121_unitInCombat(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return false;
+    }
+
+    uint32_t flags = *reinterpret_cast<uint32_t*>(attr + 0xa0);
+    if ((flags & 0x80000) != 0) {
+        return true;
+    }
+    else {
+        return false;
+    }
+}
+
+double vanilla1121_unitCurrentHP(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return -1;
+    }
+
+    return *reinterpret_cast<uint32_t*>(attr + 0x40);
+}
+
+double vanilla1121_unitMaximumHP(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return -1;
+    }
+
+    return *reinterpret_cast<uint32_t*>(attr + 0x58);
+}
+
+float vanilla1121_unitBoundingRadius(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return -1.0f;
+    }
+
+    return *reinterpret_cast<float*>(attr + 0x1ec);
+}
+
+float vanilla1121_unitCombatReach(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return -1.0f;
+    }
+
+    return *reinterpret_cast<float*>(attr + 0x1f0);
+}
+
+// The server's test (vmangos WorldObject::IsWithinLOSInMap): one segment, each end raised by its own unit's collision
+// height. A hit between the ends blocks; one beyond them does not.
+bool vanilla1121_unitInLineOfSight(uint32_t unit0, uint32_t unit1) {
+    if (unit0 == unit1) {
+        return true;
+    }
+
+    C3Vector pos0 = vanilla1121_unitPosition(unit0);
+    C3Vector pos1 = vanilla1121_unitPosition(unit1);
+    pos0.z += vanilla1121_unitCollisionBoxHeight(unit0);
+    pos1.z += vanilla1121_unitCollisionBoxHeight(unit1);
+
+    C3Vector intersectPoint = {};
+    float distance = 1.0f;
+    return !(CWorld_Intersect(&pos0, &pos1, &intersectPoint, &distance) && distance >= 0.0f && distance <= 1.0f);
+}
+
+void vanilla1121_target(uint64_t targetGUID) {
+    p_Target(&targetGUID);
+    return;
+}
+
+int vanilla1121_objectType(uint32_t targetObject) {
+    if (targetObject == 0) {
+        return OBJECT_TYPE_Null;
+    }
+
+    return *reinterpret_cast<int*>(targetObject + 0x14);
+}
+
+bool vanilla1121_isUnit(uint32_t object) {
+    const int type = vanilla1121_objectType(object);
+    return type == OBJECT_TYPE_Unit || type == OBJECT_TYPE_Player;
+}
+
+
+int vanilla1121_unitCanBeAttacked(uint32_t unit) {
+    uint32_t target = unit;
+    uint32_t self = vanilla1121_unitObject(vanilla1121_playerGUID());
+    if (target == 0 || self == 0) {
+        return -1;
+    }
+
+    if (p_CanAttack(self, target)) {
+        return 1;
+    }
+    else {
+        return 0;
+    }
+}
+
+
+int vanilla1121_unitIsDead(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return -1;
+    }
+
+    uint32_t flag0 = *reinterpret_cast<uint32_t*>(attr + 0x40);
+    uint32_t flag1 = *reinterpret_cast<uint32_t*>(attr + 0x224);
+    if (flag0 < 1 || (flag1 & 0x20) != 0) {
+        return 1;
+    }
+    else {
+        return 0;
+    }
+}
+
+
+int vanilla1121_unitIsControlledByPlayer(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return -1;
+    }
+
+    uint32_t data = *reinterpret_cast<uint32_t*>(attr + 0xa0);
+    if ((data & 8) != 0) {
+        return 1;
+    }
+    else {
+        return 0;
+    }
+}
+
+
+uint64_t vanilla1121_unitTargetGUID(uint32_t unit) {
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
+        return 0;
+    }
+
+    uint64_t data = *reinterpret_cast<uint64_t*>(attr + 0x28);
+
+    return data;
+}
+
+int vanilla1121_unitClassification(uint32_t unit) {
+    if (unit == 0) {
+        return CLASSIFICATION_NORMAL;
+    }
+    // CGUnit_C::GetCreatureRank 0x605620: the creature record's rank for a unit without a pet number, else 0
+    typedef int(__thiscall* GETCREATURERANK)(uint32_t unit);
+    return reinterpret_cast<GETCREATURERANK>(0x605620)(unit);
+}
+
+int vanilla1121_unitCreatureType(uint32_t unit) {
+    if (unit == 0) {
+        return -1;
+    }
+    return p_getCreatureType(unit);
+}
+
+uint32_t vanilla1121_getCamera() {
+    return p_getCamera();
+}
+
+C3Vector vanilla1121_getCameraPosition(uint32_t camera) {
+    float* positionPtr = reinterpret_cast<float*>(camera + 0x8);
+    C3Vector result = {};
+    result.x = positionPtr[0];
+    result.y = positionPtr[1];
+    result.z = positionPtr[2];
+
+    return result;
+}
+
+float vanilla1121_getCameraFoV(uint32_t camera) {
+    return *reinterpret_cast<float*>(camera + 0x40);
+}
+
+uint64_t vanilla1121_getCameraLookingAtGUID(uint32_t camera) {
+    return *reinterpret_cast<uint64_t*>(camera + 0x88);
+}
+
+float vanilla1121_getCameraNearClip(uint32_t camera) {
+    return *reinterpret_cast<float*>(camera + 0x38);
+}
+
+float vanilla1121_getCameraAspectRatio(uint32_t camera) {
+    return *reinterpret_cast<float*>(camera + 0x44);
+}
+
+C3Vector vanilla1121_getCameraForwardVector(uint32_t camera) {
+    C3Vector result = {};
+    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
+    result.x = matCamera[0];
+    result.y = matCamera[1];
+    result.z = matCamera[2];
+    return result;
+}
+
+C3Vector vanilla1121_getCameraRightVector(uint32_t camera) {
+    C3Vector result = {};
+    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
+    result.x = matCamera[3];
+    result.y = matCamera[4];
+    result.z = matCamera[5];
+    return result;
+}
+
+C3Vector vanilla1121_getCameraUpVector(uint32_t camera) {
+    C3Vector result = {};
+    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
+    result.x = matCamera[6];
+    result.y = matCamera[7];
+    result.z = matCamera[8];
+    return result;
+}
+
+void vanilla1121_setCameraForwardVector(uint32_t camera, const C3Vector& v) {
+    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
+    matCamera[0] = v.x;
+    matCamera[1] = v.y;
+    matCamera[2] = v.z;
+}
+
+void vanilla1121_setCameraRightVector(uint32_t camera, const C3Vector& v) {
+    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
+    matCamera[3] = v.x;
+    matCamera[4] = v.y;
+    matCamera[5] = v.z;
+}
+
+void vanilla1121_setCameraUpVector(uint32_t camera, const C3Vector& v) {
+    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
+    matCamera[6] = v.x;
+    matCamera[7] = v.y;
+    matCamera[8] = v.z;
+}
+
+uint32_t vanilla1121_getCameraIntersectFlag() {
+    // According to game's camera collision detect logic (position 0x50e61a in CGCamera_CollideCameraWithWorld_50E570),
+    // There is a switch to determine what flag to use. The switch is the game option of Water Collision.
+    uint32_t intersectFlag = 0;
+    if (*reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(0xBE1088) + 0x28) != 0) {
+        intersectFlag = 0x1F0171;
+    }
+    else {
+        intersectFlag = 0x100171;
+    }
+    return intersectFlag;
+}
+
+int vanilla1121_getTargetMark(uint64_t targetGUID) {
+    // An empty slot of the raid target table holds 0
+    if (targetGUID == 0) {
+        return -1;
+    }
+
+    // FindRaidTargetSlot 0x4bb190: int32_t __stdcall (uint64_t guid), the slot holding a GUID, or 8
+    typedef int32_t(__stdcall* FINDRAIDTARGETSLOT)(uint64_t guid);
+    const int32_t slot = reinterpret_cast<FINDRAIDTARGETSLOT>(0x4bb190)(targetGUID);
+    return slot < 8 ? slot + 1 : -1;
+}
+
+float vectorLength(const C3Vector& vec) {
+    return std::sqrt(vec.x * vec.x + vec.y * vec.y + vec.z * vec.z);
+}
+
+C3Vector vectorCrossProduct(const C3Vector& a, const C3Vector& b) {
+    C3Vector result = {};
+    result.x = a.y * b.z - a.z * b.y;
+    result.y = -(a.x * b.z - a.z * b.x);
+    result.z = a.x * b.y - a.y * b.x;
+
+    return result;
+}
+
+void vectorNormalize(C3Vector& vec) {
+    float len = vectorLength(vec);
+    if (len > 0.0f) {
+        vec.x /= len;
+        vec.y /= len;
+        vec.z /= len;
+    }
+}
+
+float angleBetweenVectors(C3Vector& a, C3Vector& b) {
+    float len = vectorLength(a);
+    len *= vectorLength(b);
+    if (len > 0.0f) {
+        float dotProduct = vectorDotProduct(a, b);
+
+        float cosValue = dotProduct / len;
+        if (cosValue > 1.0f) {
+            cosValue = 1.0f;
+        }
+        if (cosValue < -1.0f) {
+            cosValue = -1.0f;
+        }
+
+        return std::acos(cosValue);
+    }
+    else {
+        return static_cast<float>(4 * M_PI);
+    }
+}
+
+float vanilla1121_unitCollisionBoxHeight(uint32_t unit) {
+    return *reinterpret_cast<float*>(vanilla1121_unitCMovement(unit) + 0xb4);
+}
+
+bool vanilla1121_unitIsMounted(uint32_t unit) {
+    return vanilla1121_unitMountDisplayID(unit) != 0;
+}
+
+bool positionsAreNear(const C3Vector& a, const C3Vector& b) {
+    if (UnitXP_distanceBetween(a, b) <= fltTolerance) {
+        return true;
+    }
+    else {
+        return false;
+    }
+}
+bool vectorAlmostZero(const C3Vector& vec) {
+    const double lengthSquare = static_cast<double>(vec.x) * static_cast<double>(vec.x) + static_cast<double>(vec.y) * static_cast<double>(vec.y) + static_cast<double>(vec.z) * static_cast<double>(vec.z);
+    if (lengthSquare <= static_cast<double>(fltTolerance) * static_cast<double>(fltTolerance)) {
+        return true;
+    }
+    else {
+        return false;
+    }
+}
+
+HWND vanilla1121_gameWindow() {
+    typedef HWND(__fastcall* GETGAMEWINDOW)(int);
+    auto p_getGameWindow = reinterpret_cast<GETGAMEWINDOW>(0x435c30);
+    return p_getGameWindow(0);
+}
+
+RECT vanilla1121_gameClientRect() {
+    RECT result = {};
+    if (GetClientRect(vanilla1121_gameWindow(), &result) == 0) {
+        MessageBoxW(NULL, L"Failed to get game client rect.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+        ZeroMemory(&result, sizeof result);
+    }
+    return result;
+}
+
+float vanilla1121_worldFrameBottomNDC() {
+    return *reinterpret_cast<float*>(vanilla1121_worldFrame() + 0x3a0);
+}
+
+float vanilla1121_worldFrameLeftNDC() {
+    return *reinterpret_cast<float*>(vanilla1121_worldFrame() + 0x3a4);
+}
+
+/*
+* Original implementation thanks to Icesythe7 and boipus
+* To address https://codeberg.org/konaka/UnitXP_SP3/issues/27
+* adjusted geometric origin of the game window
+*/
+C3Vector vanilla1121_worldToScreen(C3Vector& world) {
+    typedef bool(__thiscall* WORLDTOSCREEN)(uint32_t, float*, float*);
+    auto p_worldToScreen = reinterpret_cast<WORLDTOSCREEN>(0x483ee0);
+
+    typedef void(__fastcall* DDCTONDC)(float*, float*, float, float);
+    auto p_DDC_to_NDC = reinterpret_cast<DDCTONDC>(0x41ade0);
+
+    C3Vector result = {};
+    RECT gameWindowRect = vanilla1121_gameClientRect();
+
+    if (p_worldToScreen(vanilla1121_worldFrame(), &world.x, &result.x)) {
+        float x = -1.0f;
+        float y = -1.0f;
+        p_DDC_to_NDC(&x, &y, result.x, result.y);
+        int width = gameWindowRect.right - gameWindowRect.left;
+        int height = gameWindowRect.bottom - gameWindowRect.top;
+        result.x = (vanilla1121_worldFrameLeftNDC() * width) + (x * width);
+        result.y = height - (y * height) - (vanilla1121_worldFrameBottomNDC() * height);
+
+        return result;
+    }
+    else {
+        C3Vector err = {};
+        err.x = -1.0f;
+        err.y = -1.0f;
+        return err;
+    }
+}
+
+bool vanilla1121_inWorld() {
+    // s_worldEntered, the enter cascade's once-per-world latch
+    return *reinterpret_cast<const uint8_t*>(0xb4b424) != 0;
+}
+
+// The client's locale index s_localeIndex 0xc0e080, which GetLocale() names: 0 enUS, 1 koKR, 2 frFR, 3 deDE,
+// 4 zhCN, 5 zhTW, 6 esES
+uint32_t vanilla1121_gameLocale() {
+    return *reinterpret_cast<uint32_t*>(0xc0e080);
+}
+
+float vanilla1121_cvarFloat(const char* name, float fallback) {
+    // CVar::LookupVisible 0x63dec0, which takes the name in ecx
+    typedef uint32_t(__fastcall* CVAR_LOOKUPVISIBLE)(const char* name);
+    const uint32_t cvar = reinterpret_cast<CVAR_LOOKUPVISIBLE>(0x63dec0)(name);
+    if (cvar == 0) {
+        return fallback;
+    }
+    // CVar::m_floatValue
+    return *reinterpret_cast<const float*>(cvar + 0x24);
+}
+
+uint64_t vanilla1121_unitGUID(uint32_t unit) {
+    return *reinterpret_cast<uint64_t*>(unit + 0x30);
+}
+
+C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b) {
+    C3Vector result = {};
+    result.x = a.x - b.x;
+    result.y = a.y - b.y;
+    result.z = a.z - b.z;
+
+    return result;
+}
+
+bool vanilla1121_gameInForeground() {
+    return GetForegroundWindow() == vanilla1121_gameWindow();
+}
+
+uint32_t vanilla1121_gxDevice() {
+    return *reinterpret_cast<uint32_t*>(0xc0ed38);
+}
+
+void* vanilla1121_d3dDevice(uint32_t gxDevice) {
+    return *reinterpret_cast<void**>(gxDevice + 0x38a8);
+}
+
+void vanilla1121_luaBegin(uint32_t& savingPreviousExecutionStateTo, const uint32_t beginningExecutionState) {
+    // Contributed by MarcelineVQ
+    int* counter = reinterpret_cast<int*>(0xCEEAC4);
+    uint32_t* state = reinterpret_cast<uint32_t*>(0xCEEAC0);
+
+    savingPreviousExecutionStateTo = *state;
+
+    (*counter)++;
+
+    if (*counter != 0) {
+        *state = beginningExecutionState;
+    }
+}
+
+void vanilla1121_luaEnd(const uint32_t savedExecutionStateToRestore) {
+    // Contributed by MarcelineVQ
+    int* counter = reinterpret_cast<int*>(0xCEEAC4);
+    uint32_t* state = reinterpret_cast<uint32_t*>(0xCEEAC0);
+
+    if (*counter != 0) {
+        *state = savedExecutionStateToRestore;
+    }
+
+
+    (*counter)--;
+    if (*counter < 0) {
+        *counter = 0;
+    }
+}
+
+uint32_t vanilla1121_luaExecutionState() {
+    // Contributed by MarcelineVQ
+    return *reinterpret_cast<uint32_t*>(0xCEEAC0);
+}
+
+static std::string getModuleNameFromAddress(uintptr_t addr) {
+    // By ChatGPT
+    HMODULE hMod = NULL;
+    if (0 != GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(addr), &hMod)) {
+        static char path[MAX_PATH] = {};
+        if (0 != GetModuleFileNameA(hMod, path, MAX_PATH)) {
+            std::string result{ path };
+            return result;
+        }
+    }
+    return "";
+}
+
+bool retAddressCheck(uintptr_t ret) {
+    // s_textSectionStart and s_textSectionEnd, the exe's .text section, which FindTextSection 0x42a380
+    // stores on the client's first function pointer check
+    const uint32_t& textStart = *reinterpret_cast<const uint32_t*>(0x884800);
+    const uint32_t& textEnd = *reinterpret_cast<const uint32_t*>(0x884c00);
+    if (textStart == 0 || textEnd == 0) {
+        typedef void(__cdecl* FINDTEXTSECTION)();
+        reinterpret_cast<FINDTEXTSECTION>(0x42a380)();
+    }
+
+    if (ret < textStart || ret >= textEnd) {
+        static bool skipMessage = false;
+        if (skipMessage == false) {
+            std::stringstream ss{};
+            ss << "RET address is not in the game but in " << getModuleNameFromAddress(ret) << "\nIt is incompatible with UnitXP SP3.";
+            MessageBoxW(NULL, utf8_to_utf16(ss.str()).data(), L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+            skipMessage = true;
+        }
+        return false;
+    }
+    return true;
+}
+

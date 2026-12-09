@@ -11,7 +11,7 @@ if (CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "64-bit unsupported. UnitXP_SP3 runs in the 1.12.1 client, which is 32-bit")
 endif()
 
-foreach(submodule minhook/include/MinHook.h mingw-directx-headers/d3dx9.h)
+foreach(submodule minhook/include/MinHook.h mingw-directx-headers/d3dx9.h stb/stb_image_write.h)
     if (NOT EXISTS "${CMAKE_SOURCE_DIR}/external/${submodule}")
         message(FATAL_ERROR "external/${submodule} not found. Run 'git submodule update --init'")
     endif()
@@ -28,37 +28,37 @@ add_library(minhook STATIC
 target_include_directories(minhook PUBLIC external/minhook/include)
 
 add_library(UnitXP_SP3 SHARED
-        coffTimeDateStamp.cpp
-        distanceBetween.cpp
-        dllmain.cpp
-        editCamera.cpp
-        embedded_addon.cpp
-        edit_CWorld_Intersect.cpp
-        FPScap.cpp
-        gameQuit.cpp
-        gameSocket.cpp
-        hooks.cpp
-        inSight.cpp
-        LuaDebug.cpp
-        modernNameplateDistance.cpp
-        notifyOS.cpp
-        performanceProfiling.cpp
-        sceneBegin_sceneEnd.cpp
-        screenshot.cpp
-        settings.cpp
-        stb_image_write.cpp
-        targeting.cpp
-        timer.cpp
-        utf8_to_utf16.cpp
-        Vanilla1121_functions.cpp
-        weather.cpp
-        worldText.cpp
+        src/coffTimeDateStamp.cpp
+        src/distanceBetween.cpp
+        src/dllmain.cpp
+        src/editCamera.cpp
+        src/embedded_addon.cpp
+        src/edit_CWorld_Intersect.cpp
+        src/FPScap.cpp
+        src/gameQuit.cpp
+        src/gameSocket.cpp
+        src/hooks.cpp
+        src/inSight.cpp
+        src/LuaDebug.cpp
+        src/modernNameplateDistance.cpp
+        src/notifyOS.cpp
+        src/performanceProfiling.cpp
+        src/sceneBegin_sceneEnd.cpp
+        src/screenshot.cpp
+        src/settings.cpp
+        src/stb_image_write.cpp
+        src/targeting.cpp
+        src/timer.cpp
+        src/utf8_to_utf16.cpp
+        src/Vanilla1121_functions.cpp
+        src/weather.cpp
+        src/worldText.cpp
 )
 
 # The Windows SDK no longer has the D3DX9 headers; the external/mingw-directx-headers submodule has
 # clean-room ones. They name BOOL WINBOOL, a mingw alias. UnitXP loads d3dx9_43.dll at run time, so
-# nothing links against it.
-target_include_directories(UnitXP_SP3 SYSTEM PRIVATE external/mingw-directx-headers)
+# nothing links against it. external/stb has stb_image_write, which writes the screenshots.
+target_include_directories(UnitXP_SP3 SYSTEM PRIVATE external/mingw-directx-headers external/stb)
 target_compile_definitions(UnitXP_SP3 PRIVATE WIN32_LEAN_AND_MEAN WINBOOL=BOOL)
 target_link_libraries(UnitXP_SP3 PRIVATE minhook)
 
