@@ -41,6 +41,12 @@ local libIcon = LibStub("LibDBIcon-1.0");
 local libData = LibStub("LibDataBroker-1.1");
 local original_CombatText_AddMessage = nil;
 
+-- The switches each combat text and each notification event reads, kept from their CVars whenever the window
+-- shows them again (UnitXP_SP3_refreshWindow)
+local combatTextOn = false;
+local notifyFlashOn = false;
+local notifySoundOn = false;
+
 local function UnitXP_SP3_toggleFrame()
     if xpsp3Frame:IsShown() then
         PlaySound("igMainMenuContinue");
@@ -64,7 +70,7 @@ local function UnitXP_SP3_playSystemDefaultSound()
 end
 
 function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g, b, displayType, isStaggered)
-    if GetCVar("UXP_CombatText") == "1" then
+    if combatTextOn then
         -- Reported by Heallios
         -- Super WoW/API is also hooking CombatText_AddMessage to process the message doing a GUID to name conversion.
         -- However as UnitXP_SP3 would not call underlying function when using its own combat text facility, this conversion would be skipped.
@@ -223,7 +229,7 @@ local function UnitXP_SP3_migrateSettings()
 end
 
 local function UnitXP_SP3_registerNotifyEvents()
-    local on = cvarOn("UXP_NotifyFlash") or cvarOn("UXP_NotifySound");
+    local on = notifyFlashOn or notifySoundOn;
     for _, ev in ipairs(notifyEvents) do
         if on then
             xpsp3Frame:RegisterEvent(ev);
@@ -235,6 +241,10 @@ end
 
 -- Shows every setting in the window as its CVar holds it
 local function UnitXP_SP3_refreshWindow()
+    combatTextOn = cvarOn("UXP_CombatText");
+    notifyFlashOn = cvarOn("UXP_NotifyFlash");
+    notifySoundOn = cvarOn("UXP_NotifySound");
+
     xpsp3_checkButton_minimapButton:SetChecked(not UnitXP_SP3_Icon.hide);
 
     for key, cvar in pairs(checkboxSettings) do
@@ -244,9 +254,8 @@ local function UnitXP_SP3_refreshWindow()
         getglobal("xpsp3_editBox_" .. key):SetText(GetCVar(cvar));
     end
 
-    local combatText = cvarOn("UXP_CombatText");
     for _, name in ipairs(combatTextWidgets) do
-        if combatText then
+        if combatTextOn then
             getglobal(name):Show();
         else
             getglobal(name):Hide();
@@ -366,13 +375,14 @@ function UnitXP_SP3_UI_OnClick(widget)
         end
     end
 
-    UnitXP_SP3_registerNotifyEvents();
     UnitXP_SP3_refreshWindow();
+    UnitXP_SP3_registerNotifyEvents();
 end
 
 local function UnitXP_SP3_toggleSetting(cvar)
     setCVarOn(cvar, not cvarOn(cvar));
     UnitXP_SP3_refreshWindow();
+    UnitXP_SP3_registerNotifyEvents();
 end
 
 function UnitXP_SP3_toggleModernNameplateDistance()
@@ -430,8 +440,8 @@ function UnitXP_SP3_OnEvent(event)
         xpsp3Frame:RegisterEvent("PLAYER_LOGIN");
         return;
     elseif event == "PLAYER_LOGIN" then
-        UnitXP_SP3_registerNotifyEvents();
         UnitXP_SP3_refreshWindow();
+        UnitXP_SP3_registerNotifyEvents();
         original_CombatText_AddMessage = CombatText_AddMessage;
         CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
 
@@ -442,10 +452,10 @@ function UnitXP_SP3_OnEvent(event)
         SlashCmdList["UNITXP"] = UnitXP_SP3_toggleFrame;
 
         if UnitAffectingCombat("player") then
-            if cvarOn("UXP_NotifyFlash") then
+            if notifyFlashOn then
                 UnitXP_SP3_flashTaskbarIcon();
             end
-            if cvarOn("UXP_NotifySound") then
+            if notifySoundOn then
                 UnitXP_SP3_playSystemDefaultSound();
             end
         end
@@ -464,10 +474,14 @@ function UnitXP_SP3_OnEvent(event)
     end
 
     if isNotifyEvent[event] then
-        if cvarOn("UXP_NotifyFlash") then
+        -- Other addons' messages, many a second in a raid, are not the Looking For Group tool's
+        if event == "CHAT_MSG_ADDON" and arg1 ~= (LFT_ADDON_PREFIX or "TW_LFG") then
+            return;
+        end
+        if notifyFlashOn then
             checkEvent(UnitXP_SP3_flashTaskbarIcon);
         end
-        if cvarOn("UXP_NotifySound") then
+        if notifySoundOn then
             checkEvent(UnitXP_SP3_playSystemDefaultSound);
         end
         if event == "PARTY_MEMBERS_CHANGED" then
