@@ -284,72 +284,46 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
                 cameraAddPitch(camera, cameraPitchAddend);
             }
 
-            // Collision test
-            if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraHorizontalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                C3Vector verticalNearClipCorrection = {};
-                C3Vector horizontalNearClipCorrection = {};
-                C3Vector verticalCameraCollisionCorrection = {};
-                C3Vector horizontalCameraCollisionCorrection = {};
-
+            // Collision test, for the axes the camera was moved along
+            const bool vertical = cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance;
+            const bool horizontal = std::abs(cameraHorizontalAddend) > fltTolerance;
+            if (vertical || horizontal) {
+                // Test again at most 60 times a second, and only once the camera moved or the pitch changed
                 LARGE_INTEGER now = {};
                 QueryPerformanceCounter(&now);
+                if (now.QuadPart - lastCameraCollisionTime.QuadPart > cameraCollisionRefreshInterval.QuadPart
+                    && (false == positionsAreNear(cameraTranslatedPosition, lastCameraTranslatedPosition) || (std::abs(std::abs(lastCameraPitchAddend) - std::abs(cameraPitchAddend)) > fltTolerance))) {
+                    lastCameraCollisionTime = now;
+                    lastCameraTranslatedPosition = cameraTranslatedPosition;
+                    lastCameraPitchAddend = cameraPitchAddend;
 
-                if (now.QuadPart - lastCameraCollisionTime.QuadPart > cameraCollisionRefreshInterval.QuadPart) {
-                    if (false == positionsAreNear(cameraTranslatedPosition, lastCameraTranslatedPosition) || (std::abs(std::abs(lastCameraPitchAddend) - std::abs(cameraPitchAddend)) > fltTolerance)) {
-                        QueryPerformanceCounter(&lastCameraCollisionTime);
-                        lastCameraTranslatedPosition = cameraTranslatedPosition;
-                        lastCameraPitchAddend = cameraPitchAddend;
+                    lastVerticalNearClipCorrection = {};
+                    if (vertical) {
+                        lastVerticalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraUpVector(camera), vanilla1121_getCameraFoV(camera) / vanilla1121_getCameraAspectRatio(camera), cameraTranslatedPosition.z > cameraOriginalPosition.z, { 0.0f, 0.0f, 1.0f }, cameraOriginalPosition, cameraTranslatedPosition);
+                    }
 
-                        if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                            verticalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraUpVector(camera), vanilla1121_getCameraFoV(camera) / vanilla1121_getCameraAspectRatio(camera), cameraTranslatedPosition.z > cameraOriginalPosition.z, { 0.0f, 0.0f, 1.0f }, cameraOriginalPosition, cameraTranslatedPosition);
-                        }
-                        lastVerticalNearClipCorrection = verticalNearClipCorrection;
+                    lastHorizontalNearClipCorrection = {};
+                    if (horizontal) {
+                        lastHorizontalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraRightVector(camera), vanilla1121_getCameraFoV(camera), cameraHorizontalAddend > 0.0f, { 1.0f, 1.0f, 0.0f }, cameraOriginalPosition, cameraTranslatedPosition);
+                    }
 
-                        if (std::abs(cameraHorizontalAddend) > fltTolerance) {
-                            horizontalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraRightVector(camera), vanilla1121_getCameraFoV(camera), cameraHorizontalAddend > 0.0f, { 1.0f, 1.0f, 0.0f }, cameraOriginalPosition, cameraTranslatedPosition);
-                        }
-                        lastHorizontalNearClipCorrection = horizontalNearClipCorrection;
-
-                        if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraHorizontalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                            // Check if camera hits a wall
-                            float cameraIntersectDistance = 1.0f;
-                            C3Vector cameraIntersectPoint = {};
-                            if (CWorld_Intersect(&cameraOriginalPosition, &cameraTranslatedPosition, &cameraIntersectPoint, &cameraIntersectDistance, vanilla1121_getCameraIntersectFlag())
-                                && cameraIntersectDistance >= 0.0f && cameraIntersectDistance <= 1.0f) {
-                                horizontalCameraCollisionCorrection.x = -((cameraTranslatedPosition.x - cameraOriginalPosition.x) * (1.0f - cameraIntersectDistance));
-                                horizontalCameraCollisionCorrection.y = -((cameraTranslatedPosition.y - cameraOriginalPosition.y) * (1.0f - cameraIntersectDistance));
-                                verticalCameraCollisionCorrection.z = -((cameraTranslatedPosition.z - cameraOriginalPosition.z) * (1.0f - cameraIntersectDistance));
-                            }
-                        }
-                        lastVerticalCameraCollisionCorrection = verticalCameraCollisionCorrection;
-                        lastHorizontalCameraCollisionCorrection = horizontalCameraCollisionCorrection;
-                    }
-                    else {
-                        if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                            verticalNearClipCorrection = lastVerticalNearClipCorrection;
-                        }
-                        if (std::abs(cameraHorizontalAddend) > fltTolerance) {
-                            horizontalNearClipCorrection = lastHorizontalNearClipCorrection;
-                        }
-                        if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraHorizontalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                            horizontalCameraCollisionCorrection = lastHorizontalCameraCollisionCorrection;
-                            verticalCameraCollisionCorrection = lastVerticalCameraCollisionCorrection;
-                        }
-                    }
-                }
-                else {
-                    if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                        verticalNearClipCorrection = lastVerticalNearClipCorrection;
-                    }
-                    if (std::abs(cameraHorizontalAddend) > fltTolerance) {
-                        horizontalNearClipCorrection = lastHorizontalNearClipCorrection;
-                    }
-                    if (cameraPinHeight || std::abs(cameraVerticalAddend) > fltTolerance || std::abs(cameraHorizontalAddend) > fltTolerance || std::abs(cameraPitchAddend) > fltTolerance) {
-                        horizontalCameraCollisionCorrection = lastHorizontalCameraCollisionCorrection;
-                        verticalCameraCollisionCorrection = lastVerticalCameraCollisionCorrection;
+                    // Check if camera hits a wall
+                    lastVerticalCameraCollisionCorrection = {};
+                    lastHorizontalCameraCollisionCorrection = {};
+                    float cameraIntersectDistance = 1.0f;
+                    C3Vector cameraIntersectPoint = {};
+                    if (CWorld_Intersect(&cameraOriginalPosition, &cameraTranslatedPosition, &cameraIntersectPoint, &cameraIntersectDistance, vanilla1121_getCameraIntersectFlag())
+                        && cameraIntersectDistance >= 0.0f && cameraIntersectDistance <= 1.0f) {
+                        lastHorizontalCameraCollisionCorrection.x = -((cameraTranslatedPosition.x - cameraOriginalPosition.x) * (1.0f - cameraIntersectDistance));
+                        lastHorizontalCameraCollisionCorrection.y = -((cameraTranslatedPosition.y - cameraOriginalPosition.y) * (1.0f - cameraIntersectDistance));
+                        lastVerticalCameraCollisionCorrection.z = -((cameraTranslatedPosition.z - cameraOriginalPosition.z) * (1.0f - cameraIntersectDistance));
                     }
                 }
 
+                const C3Vector verticalNearClipCorrection = vertical ? lastVerticalNearClipCorrection : C3Vector{};
+                const C3Vector horizontalNearClipCorrection = horizontal ? lastHorizontalNearClipCorrection : C3Vector{};
+                const C3Vector verticalCameraCollisionCorrection = lastVerticalCameraCollisionCorrection;
+                const C3Vector horizontalCameraCollisionCorrection = lastHorizontalCameraCollisionCorrection;
 
                 // Final result of collision check
                 if (vectorLength(verticalCameraCollisionCorrection) > vectorLength(verticalNearClipCorrection)) {
