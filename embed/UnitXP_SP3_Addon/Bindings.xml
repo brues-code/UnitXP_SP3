@@ -4,7 +4,11 @@
 		UnitXP("target", "nearestEnemy");
 	</Binding>
 
-	<Binding name="UNITXPSP3TARGETMOSTHP" header="UNITXPSP3TARGETING">
+	<Binding name="UNITXPSP3FARTHESTINCOMBAT">
+		UnitXP("target", "farthestInCombat");
+	</Binding>
+
+	<Binding name="UNITXPSP3TARGETMOSTHP">
 		UnitXP("target", "mostHP");
 	</Binding>
 
