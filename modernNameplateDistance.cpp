@@ -2,7 +2,6 @@
 #include "modernNameplateDistance.h"
 #include "inSight.h"
 #include "distanceBetween.h"
-#include "timer.h"
 #include "performanceProfiling.h"
 #include "editCamera.h"
 #include "hooks.h"
@@ -174,13 +173,6 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
         }
 
         // perfMarkEnd(1);
-    }
-
-    if (self) {
-        perfSetSlotName(4, "timer callback");
-        perfMarkStart(4);
-        gTimer.execute();
-        perfMarkEnd(4);
     }
 
     perfSetSlotName(3, "original RenderWorld");

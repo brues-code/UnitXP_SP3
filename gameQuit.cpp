@@ -1,7 +1,6 @@
 ﻿#include <cstdint>
 
 #include "hooks.h"
-#include "timer.h"
 #include "LuaDebug.h"
 #include "sceneBegin_sceneEnd.h"
 #include "utf8_to_utf16.h"
@@ -14,8 +13,6 @@ static EVENTPOSTCLOSE p_original_eventPostClose = NULL;
 // Releases what UnitXP holds before the client shuts down.
 static void __fastcall detoured_eventPostClose(uint32_t handle) {
     scene_end();
-
-    gTimer.end();
 
     LuaDebug_end();
 

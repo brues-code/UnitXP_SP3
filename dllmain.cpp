@@ -202,15 +202,15 @@ static int __fastcall detoured_UnitXP(void* L) {
         else if (cmd == "timer") {
             string subcmd{ lua_tostring(L,2) };
             if (subcmd == "arm" && lua_gettop(L) >= 5 && lua_isnumber(L, 3) && lua_isnumber(L, 4) && lua_isstring(L, 5)) {
-                lua_pushnumber(L, gTimer.add(static_cast<uint64_t>(lua_tonumber(L, 3)), lua_tostring(L, 5), static_cast<uint64_t>(lua_tonumber(L, 4))));
+                lua_pushnumber(L, timer_arm(static_cast<uint32_t>(lua_tonumber(L, 3)), lua_tostring(L, 5), static_cast<uint32_t>(lua_tonumber(L, 4))));
                 return 1;
             }
             if (subcmd == "disarm" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                lua_pushboolean(L, gTimer.remove(static_cast<CppTime::timer_id>(lua_tonumber(L, 3))));
+                lua_pushboolean(L, timer_disarm(static_cast<uint32_t>(lua_tonumber(L, 3))));
                 return 1;
             }
             if (subcmd == "size") {
-                lua_pushnumber(L, gTimer.size());
+                lua_pushnumber(L, static_cast<double>(timer_count()));
                 return 1;
             }
             lua_pushnil(L);
