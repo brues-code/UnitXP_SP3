@@ -38,7 +38,7 @@ static void threadedScreenshot(uint8_t* const data, const int width, const int h
         }
     }
 
-    if (screenshot_filetype == SCREENSHOT_FILETYPE::png) {
+    if (fileType == SCREENSHOT_FILETYPE::png) {
         stbi_write_png(fileName.c_str(), width, height, bpp, data, width * bpp);
     }
     else {
