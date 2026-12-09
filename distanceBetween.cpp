@@ -1,5 +1,4 @@
 ﻿#include <string>
-#include <sstream>
 
 #include "distanceBetween.h"
 #include "Vanilla1121_functions.h"
@@ -113,39 +112,5 @@ float UnitXP_distanceBetween(const uint64_t guid0, const uint64_t guid1, distanc
 
 // return -1 for error
 float UnitXP_distanceBetween(const string unit0, const string unit1, distanceMeters meter) {
-    uint64_t guid0 = 0, guid1 = 0;
-
-    if (unit0.empty() || unit1.empty()) {
-        return -1.0f;
-    }
-
-    if (unit0.find(u8"0x") != unit0.npos) {
-        stringstream ss{ unit0 };
-        ss >> hex >> guid0;
-        if (ss.fail()) {
-            return -1.0f;
-        }
-    }
-    else {
-        guid0 = vanilla1121_unitGUID(unit0.data());
-        if (guid0 == 0) {
-            return -1.0f;
-        }
-    }
-
-    if (unit1.find(u8"0x") != unit1.npos) {
-        stringstream ss{ unit1 };
-        ss >> hex >> guid1;
-        if (ss.fail()) {
-            return -1.0f;
-        }
-    }
-    else {
-        guid1 = vanilla1121_unitGUID(unit1.data());
-        if (guid1 == 0) {
-            return -1.0f;
-        }
-    }
-
-    return UnitXP_distanceBetween(guid0, guid1, meter);
+    return UnitXP_distanceBetween(vanilla1121_unitGUID(unit0), vanilla1121_unitGUID(unit1), meter);
 }

@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <string>
-#include <sstream>
 #include <unordered_map>
 #include <map>
 #include <random>
@@ -217,41 +216,7 @@ int UnitXP_behind(const uint64_t guidMe, const uint64_t guidMob) {
 
 // return 0 for "not in sight"; 1 for "in sight"; -1 for error
 int UnitXP_behind(const string unit0, const string unit1) {
-    uint64_t guid0 = 0, guid1 = 0;
-
-    if (unit0.empty() || unit1.empty()) {
-        return -1;
-    }
-
-    if (unit1.find(u8"0x") != unit1.npos) {
-        stringstream ss{ unit1 };
-        ss >> hex >> guid1;
-        if (ss.fail()) {
-            return -1;
-        }
-    }
-    else {
-        guid1 = vanilla1121_unitGUID(unit1.data());
-        if (guid1 == 0) {
-            return -1;
-        }
-    }
-
-    if (unit0.find(u8"0x") != unit0.npos) {
-        stringstream ss{ unit0 };
-        ss >> hex >> guid0;
-        if (ss.fail()) {
-            return -1;
-        }
-    }
-    else {
-        guid0 = vanilla1121_unitGUID(unit0.data());
-        if (guid0 == 0) {
-            return -1;
-        }
-    }
-
-    return UnitXP_behind(guid0, guid1);
+    return UnitXP_behind(vanilla1121_unitGUID(unit0), vanilla1121_unitGUID(unit1));
 }
 
 
@@ -412,43 +377,8 @@ int UnitXP_inSight(const uint64_t guid0, const uint64_t guid1) {
 
 // return 0 for "not in sight"; 1 for "in sight"; -1 for error
 int UnitXP_inSight(const string unit0, const string unit1) {
-    uint64_t guid0 = 0, guid1 = 0;
-
-    if (unit0.empty() || unit1.empty()) {
-        return -1;
-    }
-
-    if (unit1.find(u8"0x") != unit1.npos) {
-        stringstream ss{ unit1 };
-        ss >> hex >> guid1;
-        if (ss.fail()) {
-            return -1;
-        }
-    }
-    else {
-        guid1 = vanilla1121_unitGUID(unit1.data());
-        if (guid1 == 0) {
-            return -1;
-        }
-    }
-
     if (unit0.find(u8"camera") != unit0.npos) {
-        return camera_inSight(guid1);
+        return camera_inSight(vanilla1121_unitGUID(unit1));
     }
-
-    if (unit0.find(u8"0x") != unit0.npos) {
-        stringstream ss{ unit0 };
-        ss >> hex >> guid0;
-        if (ss.fail()) {
-            return -1;
-        }
-    }
-    else {
-        guid0 = vanilla1121_unitGUID(unit0.data());
-        if (guid0 == 0) {
-            return -1;
-        }
-    }
-
-    return UnitXP_inSight(guid0, guid1);
+    return UnitXP_inSight(vanilla1121_unitGUID(unit0), vanilla1121_unitGUID(unit1));
 }

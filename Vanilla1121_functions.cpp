@@ -190,6 +190,17 @@ uint64_t vanilla1121_unitGUID(const char* unitID) {
     return p_UnitGUID(unitID);
 }
 
+uint64_t vanilla1121_unitGUID(const std::string& unit) {
+    if (unit.find(u8"0x") == unit.npos) {
+        return vanilla1121_unitGUID(unit.c_str());
+    }
+
+    uint64_t guid = 0;
+    std::stringstream ss{ unit };
+    ss >> std::hex >> guid;
+    return ss.fail() ? 0 : guid;
+}
+
 bool CWorld_Intersect(const C3Vector* p1, const C3Vector* p2, C3Vector* intersectPoint, float* distance, uint32_t intersectFlag) {
     // The common knowledge of flag is 0x100171 or 0x100111:
     // *- 0x100171 would cause game crash in some dungeon.

@@ -142,6 +142,8 @@ uint64_t vanilla1121_playerGUID();
 uint64_t vanilla1121_targetGUID();
 // Get GUID from a unit token, as the Lua API reads it; raises a Lua error for an unknown token
 uint64_t vanilla1121_unitGUID(const char* unitID);
+// Get GUID from a unit token, or from a GUID written in hex with 0x; 0 for none
+uint64_t vanilla1121_unitGUID(const std::string& unit);
 // Get GUID from unit
 uint64_t vanilla1121_unitGUID(uint32_t unit);
 // Test intersect in world, p1 and p2 for input, intersectPoint and distance for output.
