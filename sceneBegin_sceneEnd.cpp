@@ -690,33 +690,34 @@ static void sortAddNewFloatingText(worldText::Floating& newText, std::list<world
 }
 
 static std::unordered_map<int, std::string> worldTextHistory{};
-// PLAYERNAMEDESC::AddWorldText 0x6c73f0: a __thiscall that floats a combat text over a unit
-typedef void(__fastcall* ADDWORLDTEXT)(uint32_t self, void* edx, int type, char const* text, uint32_t color, uint32_t unknown);
+// PLAYERNAMEDESC::AddWorldText 0x6c73f0: void __thiscall (PLAYERNAMEDESC* this, uint32_t category, const char* text, const uint32_t* color, const uint32_t* icon)
+// A null color takes the category's default colour. A colour is 0xAARRGGBB.
+typedef void(__fastcall* ADDWORLDTEXT)(uint32_t self, void* edx, int type, char const* text, const uint32_t* color, const uint32_t* icon);
 static ADDWORLDTEXT p_original_createWorldText = NULL;
 bool scene_useXP3combatText = false;
-static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int type, char const* text, uint32_t color, uint32_t unknown) {
+static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int type, char const* text, const uint32_t* color, const uint32_t* icon) {
     if (scene_hideEXPtext && type == 4) {
         return;
     }
 
     if (scene_inWorld != 1) {
-        p_original_createWorldText(self, edx, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
 
     if (false == scene_useXP3combatText) {
-        p_original_createWorldText(self, edx, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
 
     if (false == scene_isEnabled) {
-        p_original_createWorldText(self, edx, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
 
     if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
         || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
-        p_original_createWorldText(self, edx, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
 
@@ -736,14 +737,18 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         serif = true;
     }
 
-    int r = 255;
-    int g = 255;
-    int b = 255;
-    if (color != 0 && (color & 1) == 0) {
-        r = (color >> 8) & 0xff;
-        g = (color >> 16) & 0xff;
-        b = (color >> 24) & 0xff;
+    // The colour the client would draw: the caller's, else the category's default from the table the
+    // text record's constructor reads (six rows of seven dwords at 0xce8828, the colour last)
+    uint32_t argb = 0xffffffff;
+    if (color != NULL) {
+        argb = *color;
     }
+    else if (type >= 0 && type <= 5) {
+        argb = *reinterpret_cast<const uint32_t*>(0xce8828 + 0x1c * type + 0x18);
+    }
+    int r = (argb >> 16) & 0xff;
+    int g = (argb >> 8) & 0xff;
+    int b = argb & 0xff;
 
     // type:
     // 0 attack/heal
@@ -759,17 +764,6 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
     case 4:
     case 5:
     {
-        if (type == 4) {
-            r = 0xff;
-            g = 0x33;
-            b = 0xcc;
-        }
-        else if (type == 5) {
-            r = 239;
-            g = 191;
-            b = 4;
-        }
-
         worldText::Floating newText(text, stickToGUID, r, g, b, 255, worldText::up, font, scene_sprite, serif, scene_lastDXdevice);
         sortAddNewFloatingText(newText, floatingTexts, smallFloatingTexts);
         return;
@@ -790,14 +784,13 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         std::stringstream ss{};
         ss << type << " " << std::string(text);
 
-        if (color != 0 && (color & 1) == 0) {
-            uint32_t c = *reinterpret_cast<uint32_t*>(color);
-            ss << " (" << c << ")";
+        if (color != NULL) {
+            ss << " (" << *color << ")";
         }
         uint64_t testGUID = *reinterpret_cast<uint64_t*>(self + 0x10);
         ss << "0x" << testGUID << " ";
         worldTextHistory.insert({ type, ss.str() });
-        p_original_createWorldText(self, edx, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
     }
