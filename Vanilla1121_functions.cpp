@@ -69,6 +69,15 @@ std::mt19937 rnd(std::random_device{}());
 
 const float fltTolerance = 1e-5f;
 
+// The unit's field block, the descriptor CGUnit_C holds at +0x110; 0 for none
+static uint32_t unitFields(uint32_t unit) {
+    if (unit == 0) {
+        return 0;
+    }
+    const uint32_t fields = *reinterpret_cast<uint32_t*>(unit + 0x110);
+    return (fields & 1) != 0 ? 0 : fields;
+}
+
 static uint32_t vanilla1121_unitCMovement(uint32_t unit) {
     return *reinterpret_cast<uint32_t*>(unit + 0x118);
 }
@@ -82,16 +91,8 @@ static float vectorDotProduct(const C3Vector& a, const C3Vector& b) {
 }
 
 static uint32_t vanilla1121_unitMountDisplayID(uint32_t unit) {
-    if (unit == 0) {
-        return 0;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return 0;
     }
 
@@ -278,16 +279,8 @@ bool vanilla1121_unitIsMoving(uint32_t unit) {
 }
 
 bool vanilla1121_unitInCombat(uint32_t unit) {
-    if (unit == 0) {
-        return false;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return false;
     }
 
@@ -301,16 +294,8 @@ bool vanilla1121_unitInCombat(uint32_t unit) {
 }
 
 double vanilla1121_unitCurrentHP(uint32_t unit) {
-    if (unit == 0) {
-        return -1;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return -1;
     }
 
@@ -318,16 +303,8 @@ double vanilla1121_unitCurrentHP(uint32_t unit) {
 }
 
 double vanilla1121_unitMaximumHP(uint32_t unit) {
-    if (unit == 0) {
-        return -1;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return -1;
     }
 
@@ -335,16 +312,8 @@ double vanilla1121_unitMaximumHP(uint32_t unit) {
 }
 
 float vanilla1121_unitBoundingRadius(uint32_t unit) {
-    if (unit == 0) {
-        return -1.0f;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return -1.0f;
     }
 
@@ -352,16 +321,8 @@ float vanilla1121_unitBoundingRadius(uint32_t unit) {
 }
 
 float vanilla1121_unitCombatReach(uint32_t unit) {
-    if (unit == 0) {
-        return -1.0f;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return -1.0f;
     }
 
@@ -466,16 +427,8 @@ int vanilla1121_unitCanBeAttacked(uint32_t unit) {
 
 
 int vanilla1121_unitIsDead(uint32_t unit) {
-    if (unit == 0) {
-        return -1;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return -1;
     }
 
@@ -491,16 +444,8 @@ int vanilla1121_unitIsDead(uint32_t unit) {
 
 
 int vanilla1121_unitIsControlledByPlayer(uint32_t unit) {
-    if (unit == 0) {
-        return -1;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return -1;
     }
 
@@ -515,16 +460,8 @@ int vanilla1121_unitIsControlledByPlayer(uint32_t unit) {
 
 
 uint64_t vanilla1121_unitTargetGUID(uint32_t unit) {
-    if (unit == 0) {
-        return 0;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr = unitFields(unit);
+    if (attr == 0) {
         return 0;
     }
 
@@ -538,18 +475,14 @@ int vanilla1121_unitClassification(uint32_t unit) {
         return -1;
     }
 
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
     uint32_t attr0 = *reinterpret_cast<uint32_t*>(unit + 0xb30);
     if (attr0 == 0 || (attr0 & 1) != 0) {
         // we don't have attribute info.
         return -1;
     }
 
-    uint32_t attr1 = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr1 == 0 || (attr1 & 1) != 0) {
-        // we don't have attribute info.
+    const uint32_t attr1 = unitFields(unit);
+    if (attr1 == 0) {
         return -1;
     }
 
