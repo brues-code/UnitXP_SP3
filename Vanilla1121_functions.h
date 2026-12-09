@@ -136,7 +136,11 @@ int lua_next(void* L, int index);
 int lua_pcall(void* L, int nArgs, int nResults, int errFunction);
 
 
-// Get GUID from UnitID
+// The active player's GUID, which the object manager holds before the player's object exists; 0 out of the world
+uint64_t vanilla1121_playerGUID();
+// The selected target's GUID, 0 for none
+uint64_t vanilla1121_targetGUID();
+// Get GUID from a unit token, as the Lua API reads it; raises a Lua error for an unknown token
 uint64_t vanilla1121_unitGUID(const char* unitID);
 // Get GUID from unit
 uint64_t vanilla1121_unitGUID(uint32_t unit);

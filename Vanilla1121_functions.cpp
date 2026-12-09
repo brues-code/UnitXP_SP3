@@ -174,6 +174,17 @@ int lua_isstring(void* L, int index) {
     return p_lua_isstring(L, index);
 }
 
+uint64_t vanilla1121_playerGUID() {
+    // ClntObjMgrGetActivePlayer 0x468550: uint64_t __cdecl (void)
+    typedef uint64_t(__cdecl* CLNTOBJMGRGETACTIVEPLAYER)(void);
+    return reinterpret_cast<CLNTOBJMGRGETACTIVEPLAYER>(0x468550)();
+}
+
+uint64_t vanilla1121_targetGUID() {
+    // s_targetGuid, which CGGameUI::Target sets
+    return *reinterpret_cast<const uint64_t*>(0xb4e2d8);
+}
+
 // Get GUID from UNIT_ID
 uint64_t vanilla1121_unitGUID(const char* unitID) {
     return p_UnitGUID(unitID);
@@ -429,7 +440,7 @@ int vanilla1121_objectType(uint32_t targetObject) {
 
 int vanilla1121_unitCanBeAttacked(uint32_t unit) {
     uint32_t target = unit;
-    uint32_t self = vanilla1121_getVisiableObject(vanilla1121_unitGUID("player"));
+    uint32_t self = vanilla1121_getVisiableObject(vanilla1121_playerGUID());
     if (target == 0 || self == 0) {
         return -1;
     }

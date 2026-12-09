@@ -52,7 +52,7 @@ static int __fastcall collectEnemy(void* context, void* edx, uint64_t guid) {
 }
 
 static uint32_t playerUnit() {
-    return vanilla1121_getVisiableObject(vanilla1121_unitGUID("player"));
+    return vanilla1121_getVisiableObject(vanilla1121_playerGUID());
 }
 
 static vector<uint32_t> enemiesInCone() {
@@ -129,7 +129,7 @@ bool targetWorldBoss(float distanceLimit) {
         return false;
     }
 
-    uint64_t lastTarget = vanilla1121_unitGUID("target");
+    uint64_t lastTarget = vanilla1121_targetGUID();
     bool lastTargetIsBoss = any_of(mobs.begin(), mobs.end(), [lastTarget](const mob_entity& m) {
         return m.GUID == lastTarget;
         });
@@ -201,7 +201,7 @@ bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
         return false;
     }
 
-    uint64_t lastTarget = vanilla1121_unitGUID("target");
+    uint64_t lastTarget = vanilla1121_targetGUID();
     if (lastTarget == 0) {
         return targetNearestEnemy(targetingFarRange);
     }
@@ -254,7 +254,7 @@ bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, strin
     if (list.empty()) {
         return false;
     }
-    vanilla1121_target(selectFunction(vanilla1121_unitGUID("target"), list, priorityList));
+    vanilla1121_target(selectFunction(vanilla1121_targetGUID(), list, priorityList));
     return true;
 }
 
@@ -271,7 +271,7 @@ bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction) {
         return false;
     }
 
-    uint64_t lastTarget = vanilla1121_unitGUID("target");
+    uint64_t lastTarget = vanilla1121_targetGUID();
     if (lastTarget == 0) {
         return targetNearestEnemy(targetingFarRange);
     }

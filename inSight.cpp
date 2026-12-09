@@ -308,7 +308,7 @@ int camera_inSight(const void* unitvoid) {
     }
 
     uint64_t guid = vanilla1121_unitGUID(unit);
-    if (guid == vanilla1121_unitGUID("player")) {
+    if (guid == vanilla1121_playerGUID()) {
         return 1;
     }
 

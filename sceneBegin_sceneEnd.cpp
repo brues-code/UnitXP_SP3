@@ -724,7 +724,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
 
     uint64_t stickToGUID = *reinterpret_cast<uint64_t*>(self + 0x10);
     if (stickToGUID == 0) {
-        stickToGUID = vanilla1121_unitGUID("player");
+        stickToGUID = vanilla1121_playerGUID();
     }
 
     ID3DXFont* font = scene_fallback;
@@ -816,7 +816,7 @@ void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, wo
         serif = true;
     }
 
-    worldText::Floating newText(text, vanilla1121_unitGUID("player"), r, g, b, a, direction, font, scene_sprite, serif, scene_lastDXdevice);
+    worldText::Floating newText(text, vanilla1121_playerGUID(), r, g, b, a, direction, font, scene_sprite, serif, scene_lastDXdevice);
     sortAddNewFloatingText(newText, smallFloatingTexts, floatingTexts);
 }
 
@@ -843,7 +843,7 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
         serif = true;
     }
 
-    uint64_t player = vanilla1121_unitGUID("player");
+    uint64_t player = vanilla1121_playerGUID();
 
     auto it = critsGroups.find(player);
     if (it == critsGroups.end()) {

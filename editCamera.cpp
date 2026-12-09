@@ -482,7 +482,7 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
             editPtr[2] = cameraTranslatedPosition.z;
 
             if (cameraFollowTarget) {
-                uint64_t targetGUID = vanilla1121_unitGUID("target");
+                uint64_t targetGUID = vanilla1121_targetGUID();
                 if (targetGUID > 0) {
                     uint32_t t = vanilla1121_getVisiableObject(targetGUID);
                     if (t > 0 &&
