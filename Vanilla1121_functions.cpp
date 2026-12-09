@@ -211,71 +211,21 @@ float vanilla1121_unitCombatReach(uint32_t unit) {
     return *reinterpret_cast<float*>(attr + 0x1f0);
 }
 
+// The server's test (vmangos WorldObject::IsWithinLOSInMap): one segment, each end raised by its own unit's collision
+// height. A hit between the ends blocks; one beyond them does not.
 bool vanilla1121_unitInLineOfSight(uint32_t unit0, uint32_t unit1) {
     if (unit0 == unit1) {
         return true;
     }
 
-    if (vanilla1121_unitCollisionBoxHeight(unit0) > vanilla1121_unitCollisionBoxHeight(unit1)) {
-        // We keep unit 1 is taller
-        uint32_t temp = unit0;
-        unit0 = unit1;
-        unit1 = temp;
-    }
-
     C3Vector pos0 = vanilla1121_unitPosition(unit0);
     C3Vector pos1 = vanilla1121_unitPosition(unit1);
+    pos0.z += vanilla1121_unitCollisionBoxHeight(unit0);
+    pos1.z += vanilla1121_unitCollisionBoxHeight(unit1);
 
     C3Vector intersectPoint = {};
     float distance = 1.0f;
-
-    // First test: unit 0 try to look at unit 1 at the same height
-    // Not a typo
-    pos0.z += vanilla1121_unitCollisionBoxHeight(unit0);
-    pos1.z += vanilla1121_unitCollisionBoxHeight(unit0);
-
-    bool result = CWorld_Intersect(&pos0, &pos1, &intersectPoint, &distance);
-
-    if (result) {
-        if (distance <= 1 && distance >= 0) {
-            // 1st test: intersect between points, loss sight
-            if (vanilla1121_unitCollisionBoxHeight(unit0) == vanilla1121_unitCollisionBoxHeight(unit1)) {
-                return false;
-            }
-
-            // Second test: unit 0 try to look up at unit 1
-            intersectPoint = {};
-            distance = 1.0f;
-            pos0 = vanilla1121_unitPosition(unit0);
-            pos1 = vanilla1121_unitPosition(unit1);
-            pos0.z += vanilla1121_unitCollisionBoxHeight(unit0);
-            pos1.z += vanilla1121_unitCollisionBoxHeight(unit1);
-
-            result = CWorld_Intersect(&pos0, &pos1, &intersectPoint, &distance);
-            if (result) {
-                if (distance <= 1 && distance >= 0) {
-                    // 2nd test: intersect between points, loss sight
-                    return false;
-                }
-                else {
-                    // 2nd test: intersect after points, still in sight
-                    return true;
-                }
-            }
-            else {
-                // 2nd test: no intersect, in sight
-                return true;
-            }
-        }
-        else {
-            // 1st test: intersect after points, still in sight
-            return true;
-        }
-    }
-    else {
-        // 1st test: no intersect, in sight
-        return true;
-    }
+    return !(CWorld_Intersect(&pos0, &pos1, &intersectPoint, &distance) && distance >= 0.0f && distance <= 1.0f);
 }
 
 void vanilla1121_target(uint64_t targetGUID) {
