@@ -2,100 +2,69 @@ name: Build & Release
 
 on:
   push:
-    tags:
-      - 'v*'
   workflow_dispatch:
 
+# a newer push to the same branch replaces a build still running; tag builds always finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-
-    env:
-      # Bump this to invalidate the cached xwin SDK splat.
-      XWIN_CACHE_KEY: v1
+    runs-on: windows-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-
-      - name: Install LLVM toolchain and make
-        env:
-          # The MSVC STL that xwin fetches requires Clang 19+, newer than the
-          # clang Ubuntu ships by default -- install it from apt.llvm.org.
-          LLVM_VERSION: '19'
-        run: |
-          curl -fsSL https://apt.llvm.org/llvm.sh | sudo bash -s -- "$LLVM_VERSION"
-          sudo apt-get install -y --no-install-recommends "lld-$LLVM_VERSION" make curl jq zip
-          # clang-cl / lld-link live in the versioned LLVM bin dir; expose them
-          # unversioned so the Makefile finds them.
-          LLVM_BIN="/usr/lib/llvm-$LLVM_VERSION/bin"
-          sudo ln -sf "$LLVM_BIN/clang-cl" /usr/local/bin/clang-cl
-          sudo ln -sf "$LLVM_BIN/lld-link" /usr/local/bin/lld-link
-          clang-cl --version
-          lld-link --version
-
-      - name: Fetch D3DX9 headers
-        # Clean-room LGPL-2.1 headers (d3dx9*.h). The Makefile lists this dir
-        # last on the include path, so the xwin SDK's own d3d9.h still wins.
-        run: git clone --depth 1 https://github.com/misyltoad/mingw-directx-headers d3d9x_headers
-
-      - name: Cache xwin SDK
-        id: xwin-cache
-        uses: actions/cache@v4
-        with:
-          path: xwinSDK
-          key: xwin-sdk-${{ env.XWIN_CACHE_KEY }}-${{ runner.os }}
-
-      - name: Splat MSVC CRT + Windows SDK (x86)
-        if: steps.xwin-cache.outputs.cache-hit != 'true'
-        run: |
-          url=$(curl -fsSL https://api.github.com/repos/Jake-Shadle/xwin/releases/latest \
-            | jq -r '.assets[] | select(.name | test("x86_64-unknown-linux-musl.tar.gz$")) | .browser_download_url' \
-            | head -n1)
-          echo "Downloading xwin from $url"
-          curl -fsSL "$url" | tar -xz --strip-components=1 -C /usr/local/bin --wildcards '*/xwin'
-          xwin --accept-license --arch x86 splat --output xwinSDK
+          submodules: true
 
       - name: Build
-        # The mingw D3DX9 headers reference WINBOOL (a mingw alias for int) that
-        # the MSVC SDK lacks; bridge it. Harmless for the real DirectX SDK headers.
-        run: make EXTRA_CXXFLAGS=/DWINBOOL=BOOL
-
-      - name: Package bundle
-        id: package
         run: |
-          NAME="UnitXP_SP3-${{ github.ref_name }}"
-          mkdir "$NAME"
-          cp UnitXP_SP3.dll "$NAME"/
-          # Bundle the companion in-game addon so the release ships the .dll and
-          # its settings UI together. The addon vendors its own libs, so a plain
-          # checkout is the full package -- strip repo/packaging metadata only.
-          git clone --depth 1 https://github.com/brues-code/UnitXP_SP3_Addon "$NAME/UnitXP_SP3_Addon"
-          rm -rf "$NAME/UnitXP_SP3_Addon/.git" "$NAME/UnitXP_SP3_Addon/.github" "$NAME/UnitXP_SP3_Addon/README.md"
-          zip -r "$NAME.zip" "$NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          cmake --workflow --preset release
+          cmake --install build --config Release
+
+      - name: Bundle the addon
+        # The release ships the .dll and its settings UI together. The addon vendors its own libs, so a
+        # plain checkout is the full package; strip its repository metadata only.
+        shell: bash
+        run: |
+          git clone --depth 1 https://github.com/brues-code/UnitXP_SP3_Addon artifact/UnitXP_SP3_Addon
+          rm -rf artifact/UnitXP_SP3_Addon/.git artifact/UnitXP_SP3_Addon/.github artifact/UnitXP_SP3_Addon/README.md
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: UnitXP_SP3
-          path: |
-            ${{ steps.package.outputs.name }}.zip
-            UnitXP_SP3.pdb
+          path: artifact/*
           if-no-files-found: error
 
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: UnitXP_SP3
+          path: UnitXP_SP3-${{ github.ref_name }}
+
+      - name: Package bundle
+        shell: pwsh
+        run: Compress-Archive UnitXP_SP3-${{ github.ref_name }} UnitXP_SP3-${{ github.ref_name }}.zip
+
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           fail_on_unmatched_files: true
           files: |
-            ${{ steps.package.outputs.name }}.zip
-            ${{ steps.package.outputs.name }}/UnitXP_SP3.dll
-            UnitXP_SP3.pdb
+            UnitXP_SP3-${{ github.ref_name }}.zip
+            UnitXP_SP3-${{ github.ref_name }}/UnitXP_SP3.dll
+            UnitXP_SP3-${{ github.ref_name }}/UnitXP_SP3.pdb

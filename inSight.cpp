@@ -5,7 +5,6 @@
 #include <unordered_map>
 #include <map>
 #include <random>
-#include <profileapi.h>
 
 #include "inSight.h"
 #include "distanceBetween.h"

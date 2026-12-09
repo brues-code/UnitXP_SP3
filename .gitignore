@@ -1,4 +1,4 @@
-.gitignore
-d3d9x_headers/
-xwinSDK/
+build/
+artifact/
 .vscode/
+settings.json
