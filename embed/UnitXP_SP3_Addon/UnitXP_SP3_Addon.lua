@@ -176,6 +176,10 @@ local function UnitXP_SP3_combatTextSP3_fontName(name)
     return UnitXP_SP3_Addon["combatTextSP3_fontName"];
 end
 
+local function UnitXP_SP3_combatTextSP3_critStyle(style)
+    return UnitXP("combatTextSP3", "setCritStyle", style);
+end
+
 local function UnitXP_SP3_combatTextSP3_nameplateHeight(size)
     local result, scene_isEnabled = UnitXP("combatTextSP3", "setNameplateHeight", size);
     if type(result) ~= "number" then
@@ -319,6 +323,7 @@ local function UnitXP_SP3_reloadConfig()
         xpsp3_fontString_combatTextSP3_fontSize:Show();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Show();
         xpsp3_fontString_combatTextSP3_fontName:Show();
+        xpsp3_checkButton_wowStyleCrit:Show();
 
         UnitXP_SP3_combatTextSP3_fontSize(UnitXP_SP3_Addon["combatTextSP3_fontSize"]);
         xpsp3_editBox_combatTextSP3_fontSize:SetNumber(UnitXP_SP3_Addon["combatTextSP3_fontSize"]);
@@ -328,6 +333,14 @@ local function UnitXP_SP3_reloadConfig()
 
         UnitXP_SP3_combatTextSP3_fontName(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
         xpsp3_editBox_combatTextSP3_fontName:SetText(UnitXP_SP3_Addon["combatTextSP3_fontName"]);
+
+        if UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] then
+            UnitXP_SP3_combatTextSP3_critStyle("wow");
+            xpsp3_checkButton_wowStyleCrit:SetChecked(true);
+        else
+            UnitXP_SP3_combatTextSP3_critStyle("classic");
+            xpsp3_checkButton_wowStyleCrit:SetChecked(false);
+        end
     else
         UnitXP_SP3_combatTextSP3("disable");
         xpsp3_checkButton_combatTextSP3:SetChecked(false);
@@ -337,6 +350,7 @@ local function UnitXP_SP3_reloadConfig()
         xpsp3_fontString_combatTextSP3_fontSize:Hide();
         xpsp3_fontString_combatTextSP3_nameplateHeight:Hide();
         xpsp3_fontString_combatTextSP3_fontName:Hide();
+        xpsp3_checkButton_wowStyleCrit:Hide();
     end
 
     if UnitXP_SP3_Addon["hideEXPtext"] then
@@ -536,6 +550,14 @@ function UnitXP_SP3_UI_OnClick(widget)
             end
         end
 
+        if string.find(widget:GetName(), "_wowStyleCrit") then
+            if widget:GetChecked() then
+                UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] = true;
+            else
+                UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] = false;
+            end
+        end
+
         if string.find(widget:GetName(), "_hideEXPtext") then
             if widget:GetChecked() then
                 UnitXP_SP3_Addon["hideEXPtext"] = true;
@@ -713,6 +735,7 @@ function UnitXP_SP3_OnEvent(event)
             UnitXP_SP3_Addon["combatTextSP3_fontSize"] = 40;
             UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"] = 55;
             UnitXP_SP3_Addon["combatTextSP3_fontName"] = "Cambria";
+            UnitXP_SP3_Addon["combatTextSP3_wowStyleCrit"] = false;
             UnitXP_SP3_Addon["hideEXPtext"] = false;
             UnitXP_SP3_Addon["perfectScreenshot"] = false;
 

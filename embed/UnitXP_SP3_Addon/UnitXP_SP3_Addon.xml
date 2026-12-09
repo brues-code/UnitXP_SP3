@@ -8,7 +8,7 @@
 	<Frame name="xpsp3Frame" toplevel="true" movable="true" enableMouse="true" enableKeyboard="true" hidden="true">
 		<TitleRegion setAllPoints="true"/>
 		<Size>
-			<AbsDimension x="550" y="460"/>
+			<AbsDimension x="550" y="490"/>
 		</Size>
 		<Anchors>
 			<Anchor point="CENTER" relativeTo="UIParent" />
@@ -102,7 +102,7 @@
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 							<Offset>
-								<AbsDimension x="0" y="-400"/>
+								<AbsDimension x="0" y="-430"/>
 							</Offset>
 						</Anchor>
 					</Anchors>
@@ -518,6 +518,32 @@
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("Don't show that purple message when gaining experience point");
 				xpsp3tooltip:AddLine("Some people don't like it...",1,1,1);
+            	xpsp3tooltip:Show();
+          		</OnEnter>
+					<OnLeave>
+            	xpsp3tooltip:Hide();
+          		</OnLeave>
+				</Scripts>
+			</CheckButton>
+			<CheckButton name="xpsp3_checkButton_wowStyleCrit" inherits="UICheckButtonTemplate">
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="274" y="-385"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnLoad>
+            	getglobal(this:GetName().."Text"):SetText("WoW-style Crits");
+          		</OnLoad>
+					<OnClick>
+					UnitXP_SP3_UI_OnClick(this);
+				</OnClick>
+					<OnEnter>
+            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	xpsp3tooltip:SetText("Crits pop up and settle, then float away");
+				xpsp3tooltip:AddLine("Unchecked, they fade in and shake",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
