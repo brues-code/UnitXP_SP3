@@ -25,8 +25,34 @@ static float interfaceScale() {
     return 1.0f;
 }
 
-worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
+// The Direct3D texture of a PvP rank's badge, 5 to 19: one of the 15 the client loads at world entry into
+// s_rankBadgeTextures 0xce88dc for its honor text. GetTextureDeviceObject 0x44acf0 gives the texture's device
+// texture, waiting for its file, and the Direct3D device's LoadTexture 0x5a0d70 creates and uploads the
+// Direct3D texture, at +0x48, when the client has not drawn that badge yet. Null when there is none.
+static IDirect3DTexture9* rankBadgeTexture(uint32_t rank) {
+    if (rank < 5 || rank > 19) {
+        return NULL;
+    }
+    void* texture = reinterpret_cast<void* const*>(0xce88dc)[rank - 5];
+    if (texture == NULL) {
+        return NULL;
+    }
+    typedef uint8_t* (__fastcall* GETTEXTUREDEVICEOBJECT)(void* texture, uint32_t load, void* callback);
+    uint8_t* gxTex = reinterpret_cast<GETTEXTUREDEVICEOBJECT>(0x44acf0)(texture, 1, NULL);
+    if (gxTex == NULL) {
+        return NULL;
+    }
+    // +0 marks new pixels, +1 a Direct3D texture still to create
+    if (gxTex[0] != 0 || gxTex[1] != 0 || *reinterpret_cast<IDirect3DTexture9**>(gxTex + 0x48) == NULL) {
+        typedef void(__thiscall* LOADTEXTURE)(uint32_t device, uint8_t* texture);
+        reinterpret_cast<LOADTEXTURE>(0x5a0d70)(vanilla1121_gxDevice(), gxTex);
+    }
+    return *reinterpret_cast<IDirect3DTexture9**>(gxTex + 0x48);
+}
+
+worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device, uint32_t rankBadge) {
     m_text = utf8_to_utf16(text);
+    m_rankBadge = rankBadge;
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_playerGUID();
     m_serif = serif;
@@ -179,6 +205,27 @@ void worldText::Floating::draw() {
 
     m_font->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
     m_font->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+
+    // The badge, as tall as the text and a quarter of that left of it
+    IDirect3DTexture9* badge = rankBadgeTexture(m_rankBadge);
+    D3DSURFACE_DESC desc = {};
+    if (badge != NULL && SUCCEEDED(badge->GetLevelDesc(0, &desc)) && desc.Height > 0) {
+        const float size = static_cast<float>(m_height);
+        const float scale = size / desc.Height;
+        D3DMATRIX transform = {};
+        transform._11 = scale;
+        transform._22 = scale;
+        transform._33 = 1.0f;
+        transform._44 = 1.0f;
+        transform._41 = m_rect.left - size * 1.25f;
+        transform._42 = static_cast<float>(m_rect.top);
+        m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&transform));
+        m_sprite->Draw(badge, NULL, NULL, NULL, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), 255, 255, 255));
+
+        D3DMATRIX identity = {};
+        identity._11 = identity._22 = identity._33 = identity._44 = 1.0f;
+        m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&identity));
+    }
 }
 
 void worldText::Floating::fastForward(int ffDistance) {

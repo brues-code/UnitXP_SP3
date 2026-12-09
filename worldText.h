@@ -17,7 +17,8 @@ namespace worldText {
 
     class Floating {
     public:
-        Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);
+        // rankBadge, 5 to 19, draws that PvP rank's badge left of the text, as the client's honor text does
+        Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device, uint32_t rankBadge = 0);
 
         // Return 1 = draw; 0 = invisible; -1 = end
         // As device might be lost during animation, we would update device
@@ -53,6 +54,7 @@ namespace worldText {
         int m_arcTowardsRight;
         double m_nameplatesOffset;
         FLOATING_DIRECTION m_direction;
+        uint32_t m_rankBadge;
 
         // The default copy constructor won't increase this, but we don't need it anyway.
         static uint64_t m_instanceCount;
