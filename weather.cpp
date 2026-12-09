@@ -11,8 +11,9 @@ bool weather_noSandstorm = false;
 typedef void(__fastcall* SETWEATHER)(void* self, void* edx, int type, float grade, bool smooth);
 static SETWEATHER p_original_setWeather = NULL;
 
-// The type the server last sent, before the switches turned it away.
+// The type the server last sent, before the switches turned it away, and the type the client was given.
 static int serverType = 0;
+static int appliedType = 0;
 
 // Types 1, 2 and 3 are rain, snow and sandstorm; 0 is clear.
 static int allowedType(int type) {
@@ -25,6 +26,7 @@ static int allowedType(int type) {
 static void __fastcall detoured_setWeather(void* self, void* edx, int type, float grade, bool smooth) {
     if (type >= 0 && type < 4) {
         serverType = type;
+        appliedType = allowedType(type);
     }
     p_original_setWeather(self, edx, allowedType(type), grade, smooth);
 }
@@ -47,17 +49,19 @@ static void __fastcall detoured_setWeatherAmbience(uint32_t sound) {
 }
 
 // Sets the server's weather and its ambience again through the switches, fading the particles and the sound out or
-// in, so a switch takes effect now instead of at the next weather message. The manager's target grade, its first
-// field, is the server's last grade; a world load resets it to 0, which also marks serverType as stale.
+// in, so a switch takes effect now instead of at the next weather message. Both do nothing when the switches leave
+// them as they are. The manager's target grade, its first field, is the server's last grade; a world load resets
+// it to 0, which also marks serverType as stale.
 void weather_refresh() {
     p_original_setWeatherAmbience(allowedSound());
     void* manager = *reinterpret_cast<void**>(0xc6326c);
-    if (manager == NULL) {
+    if (manager == NULL || allowedType(serverType) == appliedType) {
         return;
     }
     float grade = *reinterpret_cast<float*>(manager);
     if (grade > 0.0f) {
-        p_original_setWeather(manager, NULL, allowedType(serverType), grade, true);
+        appliedType = allowedType(serverType);
+        p_original_setWeather(manager, NULL, appliedType, grade, true);
     }
 }
 
