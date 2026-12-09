@@ -7,9 +7,10 @@
 #include <mstcpip.h>
 
 #include "gameSocket.h"
+#include "hooks.h"
 
-CONNECT p_connect = NULL;
-CONNECT p_original_connect = NULL;
+typedef int(WSAAPI* CONNECT)(SOCKET, const struct sockaddr FAR*, int);
+static CONNECT p_original_connect = NULL;
 
 static bool quickACK_failed = false;
 static bool smallerMTU_failed = false;
@@ -59,7 +60,7 @@ static void setSmallerMTU(SOCKET s) {
     }
 }
 
-int WSAAPI detoured_connect(SOCKET s, const struct sockaddr FAR* addr, int len) {
+static int WSAAPI detoured_connect(SOCKET s, const struct sockaddr FAR* addr, int len) {
     WSAPROTOCOL_INFOW sInfo = {};
     int bufLen = sizeof sInfo;
     int r = getsockopt(s, SOL_SOCKET, SO_PROTOCOL_INFOW, reinterpret_cast<char*>(&sInfo), &bufLen);
@@ -89,3 +90,8 @@ bool gameSocket_hasSmallerMTU() {
 bool gameSocket_hasBiggerWindow() {
     return biggerWindow_failed == false;
 }
+
+// The client links Winsock 1, WSOCK32.DLL, which it has loaded before UnitXP.
+static const HookRegistration hooks[] = {
+    { "connect", reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"WSOCK32.DLL"), "connect")), &detoured_connect, &p_original_connect },
+};

@@ -5,17 +5,19 @@
 #include "timer.h"
 #include "performanceProfiling.h"
 #include "editCamera.h"
+#include "hooks.h"
 
-// The technique of hooking __thiscall function is from: https://tresp4sser.wordpress.com/2012/10/06/how-to-hook-thiscall-functions/
-// -- Pointer is __thiscall with 1st param being THIS
-// -- The detoured function is __fastcall with 1st param being THIS, and 2nd param being IGNORED
-ADDNAMEPLATE p_addNameplate = reinterpret_cast<ADDNAMEPLATE>(0x6086e0);
-ADDNAMEPLATE p_original_addNameplate = NULL;
+// CGUnit_C::UpdateNamePlate 0x6086e0: a __thiscall that takes or moves the unit's nameplate
+typedef void(__fastcall* UPDATENAMEPLATE)(void* unit, void* edx, void* arg1, void* arg2);
+static UPDATENAMEPLATE p_original_updateNamePlate = NULL;
 
-RENDERWORLD p_renderWorld = reinterpret_cast<RENDERWORLD>(0x482D70);
-RENDERWORLD p_original_renderWorld = NULL;
+// CGWorldFrame::RenderCallback 0x482d70: void __thiscall (CGWorldFrame* this)
+typedef void(__fastcall* RENDERCALLBACK)(void* worldFrame, void* edx);
+static RENDERCALLBACK p_original_renderCallback = NULL;
 
-REMOVENAMEPLATE p_removeNameplate = reinterpret_cast<REMOVENAMEPLATE>(0x608A10);
+// CGUnit_C::ReleaseNamePlate 0x608a10: a __thiscall that moves the unit's nameplate to the free list
+typedef void(__thiscall* RELEASENAMEPLATE)(uint32_t unit);
+static const auto p_releaseNamePlate = reinterpret_cast<RELEASENAMEPLATE>(0x608a10);
 
 bool modernNameplateDistance = true;
 bool prioritizeTargetNameplate = false;
@@ -133,7 +135,7 @@ static void refreshMarkStatus() {
     }
 }
 
-int __fastcall detoured_renderWorld(void* self, void* ignored) {
+static void __fastcall detoured_renderCallback(void* self, void* edx) {
     if (self && modernNameplateDistance) {
         // perfSetSlotName(1, "remove nameplate");
         // perfMarkStart(1);
@@ -165,7 +167,7 @@ int __fastcall detoured_renderWorld(void* self, void* ignored) {
             }
 
             if (shouldHaveNameplate(reinterpret_cast<void*>(unitUnderNameplate)) == 0) {
-                p_removeNameplate(unitUnderNameplate);
+                p_releaseNamePlate(unitUnderNameplate);
             }
 
             nameplate_item = next_item;
@@ -183,14 +185,12 @@ int __fastcall detoured_renderWorld(void* self, void* ignored) {
 
     perfSetSlotName(3, "original RenderWorld");
     perfMarkStart(3);
-    int result = p_original_renderWorld(self);
+    p_original_renderCallback(self, edx);
     perfMarkEnd(3);
-
-    return result;
 }
 
 
-void __fastcall detoured_addNameplate(void* self, void* ignored, void* unknown1, void* unknown2) {
+static void __fastcall detoured_updateNamePlate(void* self, void* edx, void* unknown1, void* unknown2) {
     if (self && modernNameplateDistance) {
         // perfSetSlotName(2, "add nameplate");
         // perfMarkStart(2);
@@ -211,6 +211,10 @@ void __fastcall detoured_addNameplate(void* self, void* ignored, void* unknown1,
         }
         // perfMarkEnd(2);
     }
-    return p_original_addNameplate(self, unknown1, unknown2);
+    p_original_updateNamePlate(self, edx, unknown1, unknown2);
 }
 
+static const HookRegistration hooks[] = {
+    { "CGUnit_C::UpdateNamePlate", 0x6086e0, &detoured_updateNamePlate, &p_original_updateNamePlate },
+    { "CGWorldFrame::RenderCallback", 0x482d70, &detoured_renderCallback, &p_original_renderCallback },
+};

@@ -7,12 +7,11 @@
 #include <d3d9.h>
 #include <d3dx9.h>
 
-#include "MinHook.h"
-
 #include "sceneBegin_sceneEnd.h"
 #include "utf8_to_utf16.h"
 #include "Vanilla1121_functions.h"
 #include "FPScap.h"
+#include "hooks.h"
 
 static ID3DXFont* scene_fallback = NULL;
 static ID3DXFont* scene_fallbackBIG = NULL;
@@ -386,11 +385,12 @@ bool scene_reloadFont() {
     return true;
 }
 
-SCENEBEGIN p_sceneBegin = reinterpret_cast<SCENEBEGIN>(0x5a1680);
-SCENEBEGIN p_original_sceneBegin = NULL;
-void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t unknown) {
+// CGxDeviceD3d::BeginFrame 0x5a1680: void __thiscall (CGxDeviceD3d* this, uint32_t mask)
+typedef void(__fastcall* BEGINFRAME)(uint32_t CGxDevice, void* edx, uint32_t mask);
+static BEGINFRAME p_original_sceneBegin = NULL;
+static void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* edx, uint32_t unknown) {
     if (scene_isEnabled == false) {
-        p_original_sceneBegin(CGxDevice, unknown);
+        p_original_sceneBegin(CGxDevice, edx, unknown);
         return;
     }
 
@@ -399,7 +399,7 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
 
         int len = GetClassNameA(vanilla1121_gameWindow(), tempBuffer, 64);
         if (len == 0) {
-            p_original_sceneBegin(CGxDevice, unknown);
+            p_original_sceneBegin(CGxDevice, edx, unknown);
             return;
         }
 
@@ -407,7 +407,7 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
 
         if (currentAPI.find(u8"D3d") == std::string::npos) {
             scene_isEnabled = false;
-            p_original_sceneBegin(CGxDevice, unknown);
+            p_original_sceneBegin(CGxDevice, edx, unknown);
             std::stringstream ss{};
             ss << "UnitXP_SP3 supports only the \"direct3d\" renderer. Currently the game is using \"" << currentAPI << "\".";
             scene_disableReason = ss.str();
@@ -420,7 +420,7 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
 
     LPDIRECT3DDEVICE9 gDevice = reinterpret_cast<LPDIRECT3DDEVICE9>(vanilla1121_d3dDevice(vanilla1121_gxDevice()));
     if (gDevice == NULL || (reinterpret_cast<uintptr_t>(gDevice) & 1) != 0) {
-        p_original_sceneBegin(CGxDevice, unknown);
+        p_original_sceneBegin(CGxDevice, edx, unknown);
         return;
     }
 
@@ -443,7 +443,7 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
                 }
             }
         }
-        p_original_sceneBegin(CGxDevice, unknown);
+        p_original_sceneBegin(CGxDevice, edx, unknown);
         return;
     }
 
@@ -455,11 +455,11 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
         if (scene_fontsOnLost) {
             scene_fontsOnResetDevice();
         }
-        p_original_sceneBegin(CGxDevice, unknown);
+        p_original_sceneBegin(CGxDevice, edx, unknown);
         return;
     }
 
-    p_original_sceneBegin(CGxDevice, unknown);
+    p_original_sceneBegin(CGxDevice, edx, unknown);
 }
 
 // DX9 DEVICE LOSS RULE by ChatGPT:
@@ -467,9 +467,10 @@ void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* ignored, uint32_t 
 // NEVER call it when DEVICELOST
 // And
 // ID3DXFont::OnResetDevice() must be called after IDirect3DDevice9::Reset(), and before any BeginScene().
-RELEASED3DRESOURCES p_releaseD3dResources = reinterpret_cast<RELEASED3DRESOURCES>(0x599900);
-RELEASED3DRESOURCES p_original_releaseD3dResources = NULL;
-void __fastcall detoured_releaseD3dResources(uint32_t self, void* ignored, int flag) {
+// 0x599900: a __thiscall on the device that releases its D3D resources
+typedef void(__fastcall* RELEASED3DRESOURCES)(uint32_t self, void* edx, int flag);
+static RELEASED3DRESOURCES p_original_releaseD3dResources = NULL;
+static void __fastcall detoured_releaseD3dResources(uint32_t self, void* edx, int flag) {
     // flag == 0 when d3dDevice->Reset()
     // flag == 1 when DestroyD3dDevice()
     if (flag == 0) {
@@ -480,19 +481,20 @@ void __fastcall detoured_releaseD3dResources(uint32_t self, void* ignored, int f
         scene_unload();
     }
 
-    p_original_releaseD3dResources(self, flag);
+    p_original_releaseD3dResources(self, edx, flag);
 }
 
-ISCENEEND p_sceneEnd = reinterpret_cast<ISCENEEND>(0x5a17a0);
-ISCENEEND p_original_sceneEnd = NULL;
-void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
+// CGxDeviceD3d::EndScene 0x5a17a0: void __thiscall (CGxDeviceD3d* this)
+typedef void(__fastcall* ENDSCENE)(uint32_t CGxDevice, void* edx);
+static ENDSCENE p_original_sceneEnd = NULL;
+static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
     if (scene_inWorld != 1) {
-        p_original_sceneEnd(CGxDevice);
+        p_original_sceneEnd(CGxDevice, edx);
         return;
     }
 
     if (scene_isPresenting == false) {
-        p_original_sceneEnd(CGxDevice);
+        p_original_sceneEnd(CGxDevice, edx);
         return;
     }
     else {
@@ -504,37 +506,37 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
         && scene_isEnabled == true) {
         LPDIRECT3DDEVICE9 dxDevice = reinterpret_cast<LPDIRECT3DDEVICE9>(vanilla1121_d3dDevice(CGxDevice));
         if (dxDevice == NULL || (reinterpret_cast<uintptr_t>(dxDevice) & 1) != 0) {
-            p_original_sceneEnd(CGxDevice);
+            p_original_sceneEnd(CGxDevice, edx);
             return;
         }
         if (dxDevice != scene_lastDXdevice) {
             scene_lastDXdevice = dxDevice;
             scene_needReloadFont = true;
             scene_needRebuildSprite = true;
-            p_original_sceneEnd(CGxDevice);
+            p_original_sceneEnd(CGxDevice, edx);
             return;
         }
 
         if (scene_sprite == NULL) {
             scene_needRebuildSprite = true;
-            p_original_sceneEnd(CGxDevice);
+            p_original_sceneEnd(CGxDevice, edx);
             return;
         }
 
         if (scene_spriteOnLost || scene_needRebuildSprite) {
-            p_original_sceneEnd(CGxDevice);
+            p_original_sceneEnd(CGxDevice, edx);
             return;
         }
 
         if (scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackSmall == NULL || scene_fallbackHUGE == NULL
             || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedSmall == NULL || scene_selectedHUGE == NULL) {
             scene_needReloadFont = true;
-            p_original_sceneEnd(CGxDevice);
+            p_original_sceneEnd(CGxDevice, edx);
             return;
         }
 
         if (scene_fontsOnLost || scene_needReloadFont) {
-            p_original_sceneEnd(CGxDevice);
+            p_original_sceneEnd(CGxDevice, edx);
             return;
         }
 
@@ -644,7 +646,7 @@ void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* ignored) {
         --scene_delayDetouredSceneEnd;
     }
 
-    p_original_sceneEnd(CGxDevice);
+    p_original_sceneEnd(CGxDevice, edx);
 
     FPScap();
 }
@@ -688,32 +690,33 @@ static void sortAddNewFloatingText(worldText::Floating& newText, std::list<world
 }
 
 static std::unordered_map<int, std::string> worldTextHistory{};
-CREATEWORLDTEXT p_createWorldText = reinterpret_cast<CREATEWORLDTEXT>(0x6c73f0);
-CREATEWORLDTEXT p_original_createWorldText = NULL;
+// PLAYERNAMEDESC::AddWorldText 0x6c73f0: a __thiscall that floats a combat text over a unit
+typedef void(__fastcall* ADDWORLDTEXT)(uint32_t self, void* edx, int type, char const* text, uint32_t color, uint32_t unknown);
+static ADDWORLDTEXT p_original_createWorldText = NULL;
 bool scene_useXP3combatText = false;
-void __fastcall detoured_createWorldText(uint32_t self, void* ignored, int type, char const* text, uint32_t color, uint32_t unknown) {
+static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int type, char const* text, uint32_t color, uint32_t unknown) {
     if (scene_hideEXPtext && type == 4) {
         return;
     }
 
     if (scene_inWorld != 1) {
-        p_original_createWorldText(self, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, unknown);
         return;
     }
 
     if (false == scene_useXP3combatText) {
-        p_original_createWorldText(self, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, unknown);
         return;
     }
 
     if (false == scene_isEnabled) {
-        p_original_createWorldText(self, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, unknown);
         return;
     }
 
     if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
         || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
-        p_original_createWorldText(self, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, unknown);
         return;
     }
 
@@ -794,7 +797,7 @@ void __fastcall detoured_createWorldText(uint32_t self, void* ignored, int type,
         uint64_t testGUID = *reinterpret_cast<uint64_t*>(self + 0x10);
         ss << "0x" << testGUID << " ";
         worldTextHistory.insert({ type, ss.str() });
-        p_original_createWorldText(self, type, text, color, unknown);
+        p_original_createWorldText(self, edx, type, text, color, unknown);
         return;
     }
     }
@@ -866,10 +869,11 @@ void scene_onPlayerLeavingWorld() {
     scene_needUnload = true;
 }
 
-GXDEVICESCENEPRESENT p_gxDevice_scenePresent = reinterpret_cast<GXDEVICESCENEPRESENT>(0x592430);
-GXDEVICESCENEPRESENT p_original_gxDevice_scenePresent = NULL;
-void __fastcall detoured_gxDevice_scenePresent(void* self, void* ignored, int unknown) {
-    p_original_gxDevice_scenePresent(self, unknown);
+// CGxDevice::PresentFrame 0x592430: void __thiscall (CGxDevice* this, uint32_t mask)
+typedef void(__fastcall* PRESENTFRAME)(void* self, void* edx, int mask);
+static PRESENTFRAME p_original_gxDevice_scenePresent = NULL;
+static void __fastcall detoured_gxDevice_scenePresent(void* self, void* edx, int unknown) {
+    p_original_gxDevice_scenePresent(self, edx, unknown);
     scene_isPresenting = true;
     return;
 }
@@ -898,3 +902,11 @@ std::string scene_debugText() {
 
     return ss.str();
 }
+
+static const HookRegistration hooks[] = {
+    { "CGxDeviceD3d::BeginFrame", 0x5a1680, &detoured_sceneBegin, &p_original_sceneBegin },
+    { "CGxDeviceD3d::EndScene", 0x5a17a0, &detoured_sceneEnd, &p_original_sceneEnd },
+    { "CGxDevice::PresentFrame", 0x592430, &detoured_gxDevice_scenePresent, &p_original_gxDevice_scenePresent },
+    { "the D3D resource release", 0x599900, &detoured_releaseD3dResources, &p_original_releaseD3dResources },
+    { "PLAYERNAMEDESC::AddWorldText", 0x6c73f0, &detoured_createWorldText, &p_original_createWorldText },
+};

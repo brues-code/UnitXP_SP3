@@ -4,17 +4,20 @@
 #include <cmath>
 
 #include "editCamera.h"
+#include "hooks.h"
 #include "Vanilla1121_functions.h"
 #include "distanceBetween.h"
 #include "inSight.h"
 #include "performanceProfiling.h"
 #include "utf8_to_utf16.h"
 
-CGCAMERA_UPDATECALLBACK_0x511bc0 p_CGCamera_updateCallback_0x511bc0 = reinterpret_cast<CGCAMERA_UPDATECALLBACK_0x511bc0>(0x511bc0);
-CGCAMERA_UPDATECALLBACK_0x511bc0 p_original_CGCamera_updateCallback_0x511bc0 = NULL;
+// CCamera::OnFrame 0x511bc0: uint32_t __fastcall (uint32_t unused, CCamera* camera)
+typedef uint32_t(__fastcall* CCAMERA_ONFRAME)(uint32_t unused, uint32_t camera);
+static CCAMERA_ONFRAME p_original_cameraOnFrame = NULL;
 
-ORGANICSMOOTH_0x5b7bb0 p_OrganicSmooth = reinterpret_cast<ORGANICSMOOTH_0x5b7bb0>(0x5b7bb0);
-ORGANICSMOOTH_0x5b7bb0 p_original_OrganicSmooth = NULL;
+// CosineInterpolate 0x5b7bb0: float __stdcall (float a, float b, float t), which smooths the camera's movement
+typedef float(__stdcall* COSINEINTERPOLATE)(float a, float b, float t);
+static COSINEINTERPOLATE p_original_cosineInterpolate = NULL;
 
 float cameraHorizontalAddend = 0.0f;
 float cameraVerticalAddend = 0.0f;
@@ -71,9 +74,9 @@ C3Vector editCamera_rotatedForword() {
     return cameraRotatedForwardVector;
 }
 
-double __fastcall detoured_OrganicSmooth(float start, float end, float step) {
+static float __stdcall detoured_cosineInterpolate(float start, float end, float step) {
     if (cameraOrganicSmooth) {
-        return p_original_OrganicSmooth(start, end, step);
+        return p_original_cosineInterpolate(start, end, step);
     }
     else {
         return end;
@@ -372,8 +375,8 @@ static C3Vector nearClipCollisionCheckForVerticalTranslation(const uint32_t came
     return result;
 }
 
-int __fastcall detoured_CGCamera_updateCallback_0x511bc0(void* unknown1, uint32_t camera) {
-    int result = p_original_CGCamera_updateCallback_0x511bc0(unknown1, camera);
+static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t camera) {
+    uint32_t result = p_original_cameraOnFrame(unused, camera);
 
     if (camera > 0 && (camera & 1) == 0) {
         cameraOriginalPosition = vanilla1121_getCameraPosition(camera);
@@ -499,3 +502,8 @@ int __fastcall detoured_CGCamera_updateCallback_0x511bc0(void* unknown1, uint32_
     }
     return result;
 }
+
+static const HookRegistration hooks[] = {
+    { "CCamera::OnFrame", 0x511bc0, &detoured_cameraOnFrame, &p_original_cameraOnFrame },
+    { "CosineInterpolate", 0x5b7bb0, &detoured_cosineInterpolate, &p_original_cosineInterpolate },
+};

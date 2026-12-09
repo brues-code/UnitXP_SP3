@@ -9,13 +9,15 @@
 #include <cstdio>
 
 #include "screenshot.h"
+#include "hooks.h"
 #include "utf8_to_utf16.h"
 #include "stb_image_write.h"
 #include "Vanilla1121_functions.h"
 
 
-CTGAFILE_WRITE_0x5a4810 p_CTgaFile_Write_0x5a4810 = reinterpret_cast<CTGAFILE_WRITE_0x5a4810>(0x5a4810);
-CTGAFILE_WRITE_0x5a4810 p_original_CTgaFile_Write_0x5a4810 = NULL;
+// TgaSave 0x5a4810: int __thiscall (void* this, const char* path)
+typedef int(__fastcall* TGASAVE)(uint32_t self, void* edx, char* path);
+static TGASAVE p_original_tgaSave = NULL;
 
 SCREENSHOT_FILETYPE screenshot_filetype = SCREENSHOT_FILETYPE::jpg;
 
@@ -46,7 +48,7 @@ static void threadedScreenshot(uint8_t* const data, const int width, const int h
     delete[] data;
 }
 
-int __fastcall detoured_CTgaFile_Write_0x5a4810(uint32_t self, void* ignored, char* TGAfilename) {
+static int __fastcall detoured_tgaSave(uint32_t self, void* edx, char* TGAfilename) {
     uint8_t additionalHeaderLength = *reinterpret_cast<uint8_t*>(self + 0x8);
     uint8_t colorMapType = *reinterpret_cast<uint8_t*>(self + 0x9);
     uint8_t imageType = *reinterpret_cast<uint8_t*>(self + 0xa);
@@ -56,7 +58,7 @@ int __fastcall detoured_CTgaFile_Write_0x5a4810(uint32_t self, void* ignored, ch
     uint32_t tgaFooterAddr = self + 0x20;
 
     if (tgaDataAddr == NULL || TGAfilename == NULL || imageType != 2 || additionalHeaderLength != 0 || colorMapType != 0) {
-        return p_original_CTgaFile_Write_0x5a4810(self, TGAfilename);
+        return p_original_tgaSave(self, edx, TGAfilename);
     }
 
     namespace fs = std::filesystem;
@@ -70,7 +72,7 @@ int __fastcall detoured_CTgaFile_Write_0x5a4810(uint32_t self, void* ignored, ch
             screenshotFilename = tgaPath.stem();
         }
         else {
-            return p_original_CTgaFile_Write_0x5a4810(self, TGAfilename);
+            return p_original_tgaSave(self, edx, TGAfilename);
         }
     }
 
@@ -108,7 +110,7 @@ int __fastcall detoured_CTgaFile_Write_0x5a4810(uint32_t self, void* ignored, ch
 
     uint8_t* data = new (std::nothrow)uint8_t[s];
     if (data == nullptr) {
-        return p_original_CTgaFile_Write_0x5a4810(self, TGAfilename);
+        return p_original_tgaSave(self, edx, TGAfilename);
     }
     std::memcpy(data, reinterpret_cast<void*>(tgaDataAddr), s);
 
@@ -120,9 +122,13 @@ int __fastcall detoured_CTgaFile_Write_0x5a4810(uint32_t self, void* ignored, ch
     }
     catch (...) {
         delete[] data;
-        return p_original_CTgaFile_Write_0x5a4810(self, TGAfilename);
+        return p_original_tgaSave(self, edx, TGAfilename);
     }
 
     // We don't wait for the new thread to work so we don't know the result. Return 1 anyway.
     return 1;
 }
+
+static const HookRegistration hooks[] = {
+    { "TgaSave", 0x5a4810, &detoured_tgaSave, &p_original_tgaSave },
+};

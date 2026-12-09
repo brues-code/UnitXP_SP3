@@ -25,6 +25,7 @@ SRCS     =  \
             FPScap.cpp \
             gameEvent.cpp \
             gameQuit.cpp \
+            hooks.cpp \
             gameSocket.cpp \
             inSight.cpp \
             LuaDebug.cpp \

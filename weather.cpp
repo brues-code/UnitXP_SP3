@@ -1,23 +1,22 @@
 ﻿#include "weather.h"
-
-WEATHER_SETTYPE p_weather_setType = reinterpret_cast<WEATHER_SETTYPE>(0x67baf0);
-WEATHER_SETTYPE p_original_weather_setType = NULL;
+#include "hooks.h"
 
 bool weather_noRain = false;
 bool weather_noSnow = false;
 bool weather_noSandstorm = false;
 
-void __fastcall detoured_weather_setType(void* self, void* ignored, int type, float intensity, bool unknown) {
-    if (weather_noRain && type == 1) {
-        p_original_weather_setType(self, 0, intensity, unknown);
+// SetWeather 0x67baf0: void __thiscall (void* this, int32_t type, float grade, uint8_t smooth)
+typedef void(__fastcall* SETWEATHER)(void* self, void* edx, int type, float grade, bool smooth);
+static SETWEATHER p_original_setWeather = NULL;
+
+// Types 1, 2 and 3 are rain, snow and sandstorm; 0 is clear.
+static void __fastcall detoured_setWeather(void* self, void* edx, int type, float grade, bool smooth) {
+    if ((weather_noRain && type == 1) || (weather_noSnow && type == 2) || (weather_noSandstorm && type == 3)) {
+        type = 0;
     }
-    else if (weather_noSnow && type == 2) {
-        p_original_weather_setType(self, 0, intensity, unknown);
-    }
-    else if (weather_noSandstorm && type == 3) {
-        p_original_weather_setType(self, 0, intensity, unknown);
-    }
-    else {
-        p_original_weather_setType(self, type, intensity, unknown);
-    }
+    p_original_setWeather(self, edx, type, grade, smooth);
 }
+
+static const HookRegistration hooks[] = {
+    { "SetWeather", 0x67baf0, &detoured_setWeather, &p_original_setWeather },
+};

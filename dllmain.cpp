@@ -11,6 +11,7 @@
 #include <Windows.h>
 
 #include "MinHook.h"
+#include "hooks.h"
 #include "utf8_to_utf16.h"
 #include "Vanilla1121_functions.h"
 #include "inSight.h"
@@ -19,7 +20,6 @@
 #include "targeting.h"
 #include "notifyOS.h"
 #include "timer.h"
-#include "gameQuit.h"
 #include "coffTimeDateStamp.h"
 #include "screenshot.h"
 #include "gameSocket.h"
@@ -27,7 +27,6 @@
 #include "performanceProfiling.h"
 #include "LuaDebug.h"
 #include "FPScap.h"
-#include "edit_CWorld_Intersect.h"
 #include "weather.h"
 #include "sceneBegin_sceneEnd.h"
 #include "gameEvent.h"
@@ -36,17 +35,17 @@ using namespace std;
 
 HMODULE moduleSelf = 0;
 
-LUA_CFUNCTION p_original_UnitXP = NULL;
-auto p_UnitXP = reinterpret_cast<LUA_CFUNCTION>(0x517350);
+// Script::UnitXP 0x517350, the client's Lua UnitXP(), which UnitXP_SP3 extends with its commands
+static LUA_CFUNCTION p_original_UnitXP = NULL;
 
-typedef void(__fastcall* FUNCTION_ADDRESS_CHECK_0x42a320)(uint32_t);
-static auto p_function_address_check_0x42a320 = reinterpret_cast<FUNCTION_ADDRESS_CHECK_0x42a320>(0x42a320);
-static FUNCTION_ADDRESS_CHECK_0x42a320 p_original_function_address_check_0x42a320 = NULL;
-void __fastcall disabled_function_address_check_0x42a320(uint32_t addr) {
+// CheckFunctionPointer 0x42a320: void __fastcall (uint32_t address)
+typedef void(__fastcall* CHECKFUNCTIONPOINTER)(uint32_t);
+static CHECKFUNCTIONPOINTER p_original_function_address_check_0x42a320 = NULL;
+static void __fastcall disabled_function_address_check_0x42a320(uint32_t addr) {
     return;
 }
 
-int __fastcall detoured_UnitXP(void* L) {
+static int __fastcall detoured_UnitXP(void* L) {
     if (lua_gettop(L) >= 2) {
         string cmd{ lua_tostring(L, 1) };
 
@@ -658,192 +657,45 @@ int __fastcall detoured_UnitXP(void* L) {
     return p_original_UnitXP(L);
 }
 
+static const HookRegistration hooks[] = {
+    { "CheckFunctionPointer", 0x42a320, &disabled_function_address_check_0x42a320, &p_original_function_address_check_0x42a320 },
+    { "Script::UnitXP", 0x517350, &detoured_UnitXP, &p_original_UnitXP },
+};
 
-
-BOOL APIENTRY DllMain(HMODULE hModule,
-    DWORD  ul_reason_for_call,
-    LPVOID lpReserved
-)
-{
-    switch (ul_reason_for_call)
-    {
+// Hooks stay in place when the process exits: removing them freezes every thread, and code that still
+// runs during exit may call a hooked function. An unload by FreeLibrary (lpReserved == NULL) removes
+// them, because their code goes away with the DLL.
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
+    switch (ul_reason_for_call) {
     case DLL_PROCESS_ATTACH:
-    {
         // We should not disable Thread Library Calls even we are not using it.
         // Because static version of C run-time library needs it: https://learn.microsoft.com/en-us/windows/win32/dlls/dllmain
-        //DisableThreadLibraryCalls(hModule);
 
         if (MH_Initialize() != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to initialize MinHook library.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+            MessageBoxW(NULL, L"Failed to initialize MinHook library.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
             return FALSE;
         }
 
-        // Store module handle
         moduleSelf = hModule;
 
-        // Initialize performance profiling
         perfReset();
-
-
         editCamera_init();
-
         scene_init();
-
         initFPScap();
 
         // We do the same as DXVK/VanillaFixes
         SetProcessDPIAware();
 
-        if (edit_CWorld_Intersect_init() == false) {
-            return FALSE;
-        }
-
-        if (MH_CreateHook(p_function_address_check_0x42a320, &disabled_function_address_check_0x42a320, reinterpret_cast<LPVOID*>(&p_original_function_address_check_0x42a320)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to disabled function address check.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_UnitXP, &detoured_UnitXP, reinterpret_cast<LPVOID*>(&p_original_UnitXP)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for UnitXP function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_addNameplate, &detoured_addNameplate, reinterpret_cast<LPVOID*>(&p_original_addNameplate)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for addNameplate function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_renderWorld, &detoured_renderWorld, reinterpret_cast<LPVOID*>(&p_original_renderWorld)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for renderWorld function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_gameQuit_0x41f9b0, &detoured_gameQuit_0x41f9b0, reinterpret_cast<LPVOID*>(&p_original_gameQuit_0x41f9b0)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for gameQuit function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_CTgaFile_Write_0x5a4810, &detoured_CTgaFile_Write_0x5a4810, reinterpret_cast<LPVOID*>(&p_original_CTgaFile_Write_0x5a4810)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for screenShot function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHookApiEx(L"WSOCK32.DLL", "connect", &detoured_connect, reinterpret_cast<LPVOID*>(&p_original_connect), reinterpret_cast<LPVOID*>(&p_connect)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for gameSocket send function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_CGCamera_updateCallback_0x511bc0, &detoured_CGCamera_updateCallback_0x511bc0, reinterpret_cast<LPVOID*>(&p_original_CGCamera_updateCallback_0x511bc0)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for camera updateCallback function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_OrganicSmooth, &detoured_OrganicSmooth, reinterpret_cast<LPVOID*>(&p_original_OrganicSmooth)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for OrganicSmooth function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_weather_setType, &detoured_weather_setType, reinterpret_cast<LPVOID*>(&p_original_weather_setType)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for weather_setType function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_sceneEnd, &detoured_sceneEnd, reinterpret_cast<LPVOID*>(&p_original_sceneEnd)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for sceneEnd function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_createWorldText, &detoured_createWorldText, reinterpret_cast<LPVOID*>(&p_original_createWorldText)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for createWorldText function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_sceneBegin, &detoured_sceneBegin, reinterpret_cast<LPVOID*>(&p_original_sceneBegin)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for sceneBegin function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_releaseD3dResources, &detoured_releaseD3dResources, reinterpret_cast<LPVOID*>(&p_original_releaseD3dResources)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for releaseD3dResources function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_CreateHook(p_gxDevice_scenePresent, &detoured_gxDevice_scenePresent, reinterpret_cast<LPVOID*>(&p_original_gxDevice_scenePresent)) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed to create hook for gxDevice_scenePresent function.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-            return FALSE;
-        }
-        if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {
-            MessageBoxW(NULL, utf8_to_utf16(u8"Failed when enabling hooks.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
+        if (installHooks() == false) {
+            MH_Uninitialize();
             return FALSE;
         }
         break;
-    }
     case DLL_PROCESS_DETACH:
-    {
-        // According to https://learn.microsoft.com/en-us/windows/win32/dlls/dllmain
-        // We should only free resources when lpReserved == NULL
-        // Otherwise we should wait for OS to reclaim the memory
         if (lpReserved == NULL) {
-            if (MH_DisableHook(MH_ALL_HOOKS) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to disable hooks. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_gxDevice_scenePresent) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for gxDevice_scenePresent function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_releaseD3dResources) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for releaseD3dResources function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_sceneBegin) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for sceneBegin function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_createWorldText) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for createWorldText function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_sceneEnd) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for sceneEnd function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_weather_setType) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for weather_setType function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_OrganicSmooth) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for OrganicSmooth function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_CGCamera_updateCallback_0x511bc0) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for camera updateCallback function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_connect) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for gameSocket connect function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_CTgaFile_Write_0x5a4810) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for screenShot function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_gameQuit_0x41f9b0) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for gameQuit function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_renderWorld) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for renderWorld function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_addNameplate) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for addNameplate function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_UnitXP) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for UnitXP function. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (MH_RemoveHook(p_function_address_check_0x42a320) != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to remove hook for function address check. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
-            if (edit_CWorld_Intersect_end() == false) {
-                return FALSE;
-            }
-            if (MH_Uninitialize() != MH_OK) {
-                MessageBoxW(NULL, utf8_to_utf16(u8"Failed when to uninitialize MinHook. Game might crash later.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-                return FALSE;
-            }
+            MH_Uninitialize();
         }
         break;
-    }
     }
     return TRUE;
 }
