@@ -8,7 +8,7 @@
 	<Frame name="xpsp3Frame" toplevel="true" movable="true" enableMouse="true" enableKeyboard="true" hidden="true">
 		<TitleRegion setAllPoints="true"/>
 		<Size>
-			<AbsDimension x="550" y="430"/>
+			<AbsDimension x="550" y="460"/>
 		</Size>
 		<Anchors>
 			<Anchor point="CENTER" relativeTo="UIParent" />
@@ -72,7 +72,7 @@
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 							<Offset>
-								<AbsDimension x="295" y="-300"/>
+								<AbsDimension x="295" y="-330"/>
 							</Offset>
 						</Anchor>
 					</Anchors>
@@ -82,7 +82,7 @@
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 							<Offset>
-								<AbsDimension x="413" y="-300"/>
+								<AbsDimension x="413" y="-330"/>
 							</Offset>
 						</Anchor>
 					</Anchors>
@@ -92,7 +92,7 @@
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 							<Offset>
-								<AbsDimension x="295" y="-335"/>
+								<AbsDimension x="295" y="-365"/>
 							</Offset>
 						</Anchor>
 					</Anchors>
@@ -102,7 +102,7 @@
 					<Anchors>
 						<Anchor point="TOPLEFT" relativeTo="xpsp3Frame">
 							<Offset>
-								<AbsDimension x="0" y="-370"/>
+								<AbsDimension x="0" y="-400"/>
 							</Offset>
 						</Anchor>
 					</Anchors>
@@ -427,11 +427,37 @@
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
-			<CheckButton name="xpsp3_checkButton_weatherAlwaysClear" inherits="UICheckButtonTemplate">
+			<CheckButton name="xpsp3_checkButton_cameraOrganicSmooth" inherits="UICheckButtonTemplate">
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
 							<AbsDimension x="274" y="-190"/>
+						</Offset>
+					</Anchor>
+				</Anchors>
+				<Scripts>
+					<OnLoad>
+            	getglobal(this:GetName().."Text"):SetText("Smooth Camera");
+          		</OnLoad>
+					<OnClick>
+					UnitXP_SP3_UI_OnClick(this);
+				</OnClick>
+					<OnEnter>
+            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	xpsp3tooltip:SetText("Camera eases into zoom, height and turns");
+				xpsp3tooltip:AddLine("Unchecked, the camera jumps to them at once",1,1,1);
+            	xpsp3tooltip:Show();
+          		</OnEnter>
+					<OnLeave>
+            	xpsp3tooltip:Hide();
+          		</OnLeave>
+				</Scripts>
+			</CheckButton>
+			<CheckButton name="xpsp3_checkButton_weatherAlwaysClear" inherits="UICheckButtonTemplate">
+				<Anchors>
+					<Anchor point="TOPLEFT">
+						<Offset>
+							<AbsDimension x="274" y="-220"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -456,7 +482,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="274" y="-260"/>
+							<AbsDimension x="274" y="-290"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -482,7 +508,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="274" y="-220"/>
+							<AbsDimension x="274" y="-250"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -509,7 +535,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="343" y="-290"/>
+							<AbsDimension x="343" y="-320"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -556,7 +582,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="490" y="-290"/>
+							<AbsDimension x="490" y="-320"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -603,7 +629,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="336" y="-325"/>
+							<AbsDimension x="336" y="-355"/>
 						</Offset>
 					</Anchor>
 				</Anchors>

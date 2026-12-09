@@ -229,6 +229,10 @@ local function UnitXP_SP3_setCameraPinHeight(enable)
     return UnitXP("cameraPinHeight", enable);
 end
 
+local function UnitXP_SP3_setCameraOrganicSmooth(enable)
+    return UnitXP("cameraOrganicSmooth", enable);
+end
+
 local function UnitXP_SP3_setCameraHeight(value)
     local result = UnitXP("cameraVerticalDisplacement", "set", value);
     UnitXP_SP3_Addon["cameraHeight"] = result;
@@ -348,6 +352,15 @@ local function UnitXP_SP3_reloadConfig()
     else
         UnitXP_SP3_setCameraPinHeight("disable");
         xpsp3_checkButton_cameraPinHeight:SetChecked(false);
+    end
+
+    -- On unless switched off, so saved settings from before this option keep the smoothing
+    if UnitXP_SP3_Addon["cameraOrganicSmooth"] ~= false then
+        UnitXP_SP3_setCameraOrganicSmooth("enable");
+        xpsp3_checkButton_cameraOrganicSmooth:SetChecked(true);
+    else
+        UnitXP_SP3_setCameraOrganicSmooth("disable");
+        xpsp3_checkButton_cameraOrganicSmooth:SetChecked(false);
     end
 
     if UnitXP_SP3_Addon["prioritizeTargetNameplate"] then
@@ -538,6 +551,14 @@ function UnitXP_SP3_UI_OnClick(widget)
             end
         end
 
+        if string.find(widget:GetName(), "_cameraOrganicSmooth") then
+            if widget:GetChecked() then
+                UnitXP_SP3_Addon["cameraOrganicSmooth"] = true;
+            else
+                UnitXP_SP3_Addon["cameraOrganicSmooth"] = false;
+            end
+        end
+
         if string.find(widget:GetName(), "_prioritizeTargetNameplate") then
             if widget:GetChecked() then
                 UnitXP_SP3_Addon["prioritizeTargetNameplate"] = true;
@@ -677,6 +698,7 @@ function UnitXP_SP3_OnEvent(event)
             UnitXP_SP3_Addon["cameraPitch"] = 0.0;
             UnitXP_SP3_Addon["cameraHorizontalDisplacement"] = 0.0;
             UnitXP_SP3_Addon["cameraPinHeight"] = false;
+            UnitXP_SP3_Addon["cameraOrganicSmooth"] = true;
             UnitXP_SP3_Addon["modernNameplateDistance"] = true;
             UnitXP_SP3_Addon["prioritizeTargetNameplate"] = false;
             UnitXP_SP3_Addon["prioritizeMarkedNameplate"] = false;
