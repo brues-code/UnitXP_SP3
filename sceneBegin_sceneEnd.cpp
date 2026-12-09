@@ -588,15 +588,13 @@ static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
     p_original_sceneEnd(CGxDevice, edx);
 }
 
-static void sortAddNewFloatingText(worldText::Floating& newText, std::list<worldText::Floating>& list, std::list<worldText::Floating>& secondListToCheck) {
+// Moves every text of a list that the new one overlaps on by the largest overlap, so the new one does not cover them
+static void makeRoomFor(const worldText::Floating& newText, std::list<worldText::Floating>& list) {
     int maxOverlapHeight = -1;
     for (auto it = list.begin(); it != list.end(); ++it) {
         RECT r = {};
         if (IntersectRect(&r, &newText.m_rect, &it->m_rect)) {
-            int intersectHeight = r.bottom - r.top;
-            if (intersectHeight > maxOverlapHeight) {
-                maxOverlapHeight = intersectHeight;
-            }
+            maxOverlapHeight = max(maxOverlapHeight, static_cast<int>(r.bottom - r.top));
         }
     }
 
@@ -605,25 +603,12 @@ static void sortAddNewFloatingText(worldText::Floating& newText, std::list<world
             it->fastForward(maxOverlapHeight);
         }
     }
+}
 
+static void sortAddNewFloatingText(worldText::Floating& newText, std::list<worldText::Floating>& list, std::list<worldText::Floating>& secondListToCheck) {
+    makeRoomFor(newText, list);
     list.push_back(newText);
-
-    maxOverlapHeight = -1;
-    for (auto it = secondListToCheck.begin(); it != secondListToCheck.end(); ++it) {
-        RECT r = {};
-        if (IntersectRect(&r, &newText.m_rect, &it->m_rect)) {
-            int intersectHeight = r.bottom - r.top;
-            if (intersectHeight > maxOverlapHeight) {
-                maxOverlapHeight = intersectHeight;
-            }
-        }
-    }
-
-    if (maxOverlapHeight > 0) {
-        for (auto it = secondListToCheck.begin(); it != secondListToCheck.end(); ++it) {
-            it->fastForward(maxOverlapHeight);
-        }
-    }
+    makeRoomFor(newText, secondListToCheck);
 }
 
 static std::unordered_map<int, std::string> worldTextHistory{};
