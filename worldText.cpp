@@ -26,7 +26,7 @@ static float interfaceScale() {
 }
 
 worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
-    m_text = text;
+    m_text = utf8_to_utf16(text);
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_playerGUID();
     m_serif = serif;
@@ -42,7 +42,7 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
     QueryPerformanceCounter(&m_startTime);
 
     SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = font->DrawTextW(NULL, utf8_to_utf16(text).c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
+    m_height = font->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
     m_width = m_rect.right;
 
     m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
@@ -177,8 +177,8 @@ void worldText::Floating::draw() {
         shadowRect.bottom -= m_shadowWeight;
     }
 
-    m_font->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_font->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+    m_font->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    m_font->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
 }
 
 void worldText::Floating::fastForward(int ffDistance) {
@@ -186,7 +186,7 @@ void worldText::Floating::fastForward(int ffDistance) {
 }
 
 worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
-    m_text = text;
+    m_text = utf8_to_utf16(text);
     m_serif = serif;
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_playerGUID();
@@ -209,7 +209,7 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     QueryPerformanceCounter(&m_startTime);
 
     SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = fontHuge->DrawTextW(NULL, utf8_to_utf16(text).c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
+    m_height = fontHuge->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
     m_width = m_rect.right;
 
     m_shadowWeight = 2;
@@ -362,12 +362,12 @@ void worldText::Crit::draw() {
         shadowRect.bottom -= m_shadowWeight;
     }
 
-    m_fontDraw->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_fontDraw->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+    m_fontDraw->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    m_fontDraw->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
 
     /*if (m_alpha_forHugeFont > 0.0) {
-        m_fontHuge->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha_forHugeFont), 0, 0, 0));
-        m_fontHuge->DrawTextW(m_sprite, utf8_to_utf16(m_text).c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha_forHugeFont), m_r, m_g, m_b));
+        m_fontHuge->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha_forHugeFont), 0, 0, 0));
+        m_fontHuge->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha_forHugeFont), m_r, m_g, m_b));
     }*/
 }
 
@@ -383,7 +383,7 @@ worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, I
 
     RECT rectTemp = {};
     SetRect(&rectTemp, 0, 0, 1, 1);
-    m_pushHeight = fontBig->DrawTextW(NULL, utf8_to_utf16("88888").c_str(), -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
+    m_pushHeight = fontBig->DrawTextW(NULL, L"88888", -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
     m_pushWidth = rectTemp.right;
 }
 

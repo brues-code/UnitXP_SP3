@@ -28,7 +28,8 @@ namespace worldText {
         RECT m_rect;
         bool m_serif;
     private:
-        std::string m_text;
+        // The text in UTF-16, converted once for every frame's draws
+        std::wstring m_text;
         uint64_t m_stickToGUID;
         uint64_t m_playerGUID;
         int m_r;
@@ -75,7 +76,8 @@ namespace worldText {
         RECT m_rect;
         bool m_serif;
     private:
-        std::string m_text;
+        // The text in UTF-16, converted once for every frame's draws
+        std::wstring m_text;
         uint64_t m_stickToGUID;
         uint64_t m_playerGUID;
         int m_r;
