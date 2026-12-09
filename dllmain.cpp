@@ -310,43 +310,17 @@ static int __fastcall detoured_UnitXP(void* L) {
         else if (cmd == "FPScap") {
             if (lua_isnumber(L, 2)) {
                 double v = lua_tonumber(L, 2);
-                if (v < 1) {
-                    targetFrameInterval.QuadPart = 0;
-                }
-                else if (v > 500) {
-                    targetFrameInterval.QuadPart = getPerformanceCounterFrequency().QuadPart / 500;
-                }
-                else {
-                    targetFrameInterval.QuadPart = getPerformanceCounterFrequency().QuadPart / static_cast<LONGLONG>(v);
-                }
+                fpsCapForeground = v < 1 ? 0 : v > 500 ? 500 : static_cast<int>(v);
             }
-            if (targetFrameInterval.QuadPart > 0) {
-                lua_pushnumber(L, static_cast<double>(getPerformanceCounterFrequency().QuadPart / targetFrameInterval.QuadPart));
-            }
-            else {
-                lua_pushnumber(L, 0);
-            }
+            lua_pushnumber(L, fpsCapForeground);
             return 1;
         }
         else if (cmd == "backgroundFPScap") {
             if (lua_isnumber(L, 2)) {
                 double v = lua_tonumber(L, 2);
-                if (v < 1) {
-                    backgroundFrameInterval.QuadPart = 0;
-                }
-                else if (v > 500) {
-                    backgroundFrameInterval.QuadPart = getPerformanceCounterFrequency().QuadPart / 500;
-                }
-                else {
-                    backgroundFrameInterval.QuadPart = getPerformanceCounterFrequency().QuadPart / static_cast<LONGLONG>(v);
-                }
+                fpsCapBackground = v < 1 ? 0 : v > 500 ? 500 : static_cast<int>(v);
             }
-            if (backgroundFrameInterval.QuadPart > 0) {
-                lua_pushnumber(L, static_cast<double>(getPerformanceCounterFrequency().QuadPart / backgroundFrameInterval.QuadPart));
-            }
-            else {
-                lua_pushnumber(L, 0);
-            }
+            lua_pushnumber(L, fpsCapBackground);
             return 1;
         }
         else if (cmd == "cameraHeight") {

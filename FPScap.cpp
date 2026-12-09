@@ -1,151 +1,137 @@
-﻿#pragma comment(lib, "winmm.lib")
+﻿// Frame-rate caps for the foreground and the background, ported from ClassicAPI's gx/MaxFps.cpp, which
+// follows the 3.80.2 Classic client. For players who do not run ClassicAPI; with both loaded, both wait
+// at the same point and the lower cap wins.
+//
+// Where to wait: at the head of ContextUpdateFrameTime 0x420f70, the tick's frame-time step, which runs
+// before the frame pass (OnUpdate, the draw, Present). Its clock read then includes the wait, so the
+// world and the interface advance by the real frame time, and the frame is drawn and shown right after
+// the wait. Waiting before Present instead shows a frame up to one interval old. A synchronous load
+// repaints the loading screen without a tick, so the cap does not slow loads down.
+//
+// The wait works in QPC ticks. A new cap sets the interval to freq / cap and the deadline to now +
+// interval. Each frame, before the deadline it sleeps until the deadline and moves the deadline on by one
+// interval, so the rate does not drift; otherwise the deadline becomes now + interval. A sleep of n ms is
+// Sleep(n - 1) and a spin on QPC for the rest; timeBeginPeriod(1) makes the Sleep accurate.
+//
+// The foreground flag follows the client's activation event (category 2), which 1.12 sends for each
+// WM_ACTIVATE. With no background cap there is no cap in the background, even when the foreground one
+// is on, as in 3.80.2.
+
+#pragma comment(lib, "winmm.lib")
 
 #include <Windows.h>
 #include <timeapi.h>
-#include <d3d9.h>
 
-#include <string>
-#include <sstream>
+#include <cfloat>
+#include <cstdint>
 
 #include "FPScap.h"
-#include "performanceProfiling.h"
-#include "Vanilla1121_functions.h"
-#include "sceneBegin_sceneEnd.h"
-#include "utf8_to_utf16.h"
+#include "hooks.h"
 
-typedef LONG(NTAPI* NTDELAYEXECUTION)(BOOLEAN Alertable, PLARGE_INTEGER DelayInterval);
-static NTDELAYEXECUTION NtDelayExecution = NULL;
+int fpsCapForeground = 0;
+int fpsCapBackground = 0;
 
-LARGE_INTEGER targetFrameInterval = {};
-LARGE_INTEGER backgroundFrameInterval = {};
+static bool foreground = true;
+static bool activateRegistered = false;
 
-static LARGE_INTEGER nextFrameTime = {};
-static int fpsMethod = 0; // 1 for NtDelayExecution()
-static LARGE_INTEGER fpsSpinning = {};
-static LARGE_INTEGER fpsResolutionUnit = {}; // Same as timerPrecision but in CPU ticks.
+// The cap the interval was computed for, the interval and the deadline, in QPC ticks
+static int currentCap = 0;
+static int64_t interval = 0;
+static int64_t deadline = 0;
+
 static MMRESULT timerPrecisionSet = TIMERR_NOCANDO;
-static const UINT timerPrecision = 1u;
 
-void FPScap() {
-    // It is reported that unlimited FPS would make the game load faster
-    // so we delay limiter till the player is in the world
-    if (vanilla1121_inWorld() == false) {
-        return;
+static int64_t qpc() {
+    LARGE_INTEGER v;
+    QueryPerformanceCounter(&v);
+    return v.QuadPart;
+}
+
+static int64_t frequency() {
+    static const int64_t f = [] {
+        LARGE_INTEGER v;
+        QueryPerformanceFrequency(&v);
+        return v.QuadPart;
+    }();
+    return f;
+}
+
+// Sleeps until the QPC reads until, waking a millisecond early and spinning the rest
+static void sleepUntil(int64_t until) {
+    const int64_t ms = (until - qpc()) * 1000 / frequency();
+    if (ms > 1) {
+        Sleep(static_cast<DWORD>(ms - 1));
     }
-
-    bool inForeground = vanilla1121_gameInForeground();
-
-    if (inForeground) {
-        if (targetFrameInterval.QuadPart < 1) {
-            return;
-        }
-    }
-    else {
-        if (backgroundFrameInterval.QuadPart < 1) {
-            return;
-        }
-    }
-
-    LARGE_INTEGER now = {};
-    QueryPerformanceCounter(&now);
-
-    LARGE_INTEGER sleep = {};
-    sleep.QuadPart = nextFrameTime.QuadPart - now.QuadPart;
-
-    // In case spinning time is shorter, we might miss the timing
-    if (fpsResolutionUnit.QuadPart > fpsSpinning.QuadPart) {
-        sleep.QuadPart -= fpsResolutionUnit.QuadPart;
-    }
-
-    if (sleep.QuadPart > fpsSpinning.QuadPart) {
-        sleep.QuadPart -= fpsSpinning.QuadPart;
-        sleep.QuadPart *= 10000000;
-        sleep.QuadPart /= getPerformanceCounterFrequency().QuadPart;
-        sleep.QuadPart = -sleep.QuadPart; // Negative values indicate relative time
-
-        if (fpsMethod == 1) {
-            NtDelayExecution(FALSE, &sleep);
-        }
-    }
-
-    // Spinning for the tail
-    QueryPerformanceCounter(&now);
-    while (now.QuadPart < nextFrameTime.QuadPart) {
-        if (inForeground) {
-            YieldProcessor();
-        }
-        else {
-            // For background, we try to give our time slice to others
-            if (0 == SwitchToThread()) {
-                YieldProcessor();
-            }
-        }
-        QueryPerformanceCounter(&now);
-    }
-
-    // From https://github.com/doitsujin/dxvk/blob/4799558d322f67d1ff8f2c3958ff03e776b65bc6/src/util/util_fps_limiter.cpp#L51
-    if (inForeground) {
-        nextFrameTime.QuadPart = (now.QuadPart < nextFrameTime.QuadPart + targetFrameInterval.QuadPart)
-            ? nextFrameTime.QuadPart + targetFrameInterval.QuadPart
-            : now.QuadPart + targetFrameInterval.QuadPart;
-    }
-    else {
-        nextFrameTime.QuadPart = (now.QuadPart < nextFrameTime.QuadPart + backgroundFrameInterval.QuadPart)
-            ? nextFrameTime.QuadPart + backgroundFrameInterval.QuadPart
-            : now.QuadPart + backgroundFrameInterval.QuadPart;
+    while (qpc() < until) {
+        YieldProcessor();
     }
 }
 
-void initFPScap() {
-    targetFrameInterval.QuadPart = 0;
-    backgroundFrameInterval.QuadPart = 0;
-    nextFrameTime.QuadPart = 0;
-    fpsSpinning.QuadPart = getPerformanceCounterFrequency().QuadPart / 250; // Some Linux default to 250 for CONFIG_HZ
-
-    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
-    if (ntdll) {
-        NtDelayExecution = reinterpret_cast<NTDELAYEXECUTION>(GetProcAddress(ntdll, "NtDelayExecution"));
-        if (NtDelayExecution == NULL) {
-            // Fallback to spinning
-            fpsMethod = 0;
-            return;
-        }
+static void wait() {
+    const int cap = foreground ? fpsCapForeground : fpsCapBackground;
+    if (cap != currentCap) {
+        currentCap = cap;
+        interval = cap > 0 ? frequency() / cap : 0;
+        deadline = qpc() + interval;
     }
-    else {
-        // Fallback to spinning
-        fpsMethod = 0;
+    if (interval == 0) {
         return;
     }
 
-    fpsMethod = 1;
-
-    timerPrecisionSet = timeBeginPeriod(timerPrecision);
-
-    if (timerPrecisionSet == TIMERR_NOERROR) {
-        fpsResolutionUnit.QuadPart = getPerformanceCounterFrequency().QuadPart / (1000 / timerPrecision);
+    const int64_t now = qpc();
+    if (now < deadline) {
+        sleepUntil(deadline);
+        deadline += interval;
     }
     else {
-        fpsResolutionUnit.QuadPart = getPerformanceCounterFrequency().QuadPart / 64;
+        deadline = now + interval;
+    }
+}
+
+// EventRegisterEx 0x41fca0: void __fastcall (uint32_t category, void* handler, void* argument, float priority),
+// which registers on the calling thread's current context
+typedef int(__fastcall* EVENTHANDLER)(const void* data, void* argument);
+typedef void(__fastcall* EVENTREGISTEREX)(uint32_t category, EVENTHANDLER handler, void* argument, float priority);
+static const auto p_eventRegisterEx = reinterpret_cast<EVENTREGISTEREX>(0x41fca0);
+
+// OsGuiGetWindow 0x435c30: the game window for 0, the foreground window for 2
+typedef HWND(__fastcall* OSGUIGETWINDOW)(int which);
+static const auto p_osGuiGetWindow = reinterpret_cast<OSGUIGETWINDOW>(0x435c30);
+
+// The payload is { uint32_t active; }, the low word of WM_ACTIVATE's wParam. Returns 1 so the dispatch
+// goes on to the other handlers, ClassicAPI's among them.
+static int __fastcall onActivate(const void* data, void* argument) {
+    foreground = *static_cast<const uint32_t*>(data) != 0;
+    return 1;
+}
+
+// ContextUpdateFrameTime 0x420f70: void __thiscall (EvtContext* this)
+typedef void(__fastcall* CONTEXTUPDATEFRAMETIME)(void* context, void* edx);
+static CONTEXTUPDATEFRAMETIME p_original_contextUpdateFrameTime = NULL;
+
+static void __fastcall detoured_contextUpdateFrameTime(void* context, void* edx) {
+    // A tick runs with its context as the thread's current one, so the handler joins the game's context.
+    // The highest priority means no handler can stop the dispatch before this one runs.
+    if (activateRegistered == false) {
+        activateRegistered = true;
+        p_eventRegisterEx(2, &onActivate, NULL, FLT_MAX);
+        foreground = p_osGuiGetWindow(0) == p_osGuiGetWindow(2);
     }
 
-    return;
+    wait();
+    p_original_contextUpdateFrameTime(context, edx);
+}
+
+static const HookRegistration hooks[] = {
+    { "ContextUpdateFrameTime", 0x420f70, &detoured_contextUpdateFrameTime, &p_original_contextUpdateFrameTime },
+};
+
+void initFPScap() {
+    timerPrecisionSet = timeBeginPeriod(1);
 }
 
 void endFPScap() {
     if (timerPrecisionSet == TIMERR_NOERROR) {
-        timeEndPeriod(timerPrecision);
+        timeEndPeriod(1);
     }
-}
-
-std::string debugFPScap() {
-    std::stringstream ss{};
-    ss << "FPS cap timing method: ";
-    if (fpsMethod == 1) {
-        ss << "NtDelayExecution() with tail spinning";
-    }
-    else {
-        ss << "spinning";
-    }
-
-    return ss.str();
 }

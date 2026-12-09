@@ -8,7 +8,6 @@
 #include "coffTimeDateStamp.h"
 #include "gameSocket.h"
 #include "sceneBegin_sceneEnd.h"
-#include "FPScap.h"
 
 static const int perfSlotsTotal = 16;
 
@@ -105,7 +104,6 @@ std::string perfSummary() {
     ss << "UnitXP_SP3 built at " << static_cast<uint32_t>(coffTimeDateStamp()) << std::endl;
     ss << "TCP quick ACK: " << gameSocket_isQuickACK() << std::endl;
     ss << "IP smaller MTU: " << gameSocket_hasSmallerMTU() << std::endl;
-    ss << debugFPScap() << std::endl;
     ss << scene_debugText() << std::endl;
     for (int i = 0; i < perfSlotsTotal; ++i) {
         if (perfSampleCount[i].QuadPart == 0) {

@@ -10,7 +10,6 @@
 #include "sceneBegin_sceneEnd.h"
 #include "utf8_to_utf16.h"
 #include "Vanilla1121_functions.h"
-#include "FPScap.h"
 #include "hooks.h"
 
 static ID3DXFont* scene_fallback = NULL;
@@ -648,8 +647,6 @@ static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
     }
 
     p_original_sceneEnd(CGxDevice, edx);
-
-    FPScap();
 }
 
 static void sortAddNewFloatingText(worldText::Floating& newText, std::list<worldText::Floating>& list, std::list<worldText::Floating>& secondListToCheck) {
