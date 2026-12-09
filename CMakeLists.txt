@@ -45,6 +45,7 @@ add_library(UnitXP_SP3 SHARED
         performanceProfiling.cpp
         sceneBegin_sceneEnd.cpp
         screenshot.cpp
+        settings.cpp
         stb_image_write.cpp
         targeting.cpp
         timer.cpp
