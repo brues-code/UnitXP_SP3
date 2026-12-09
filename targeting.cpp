@@ -12,6 +12,7 @@ using namespace std;
 
 float targetingRangeCone = 2.2f;
 bool targetingInCombatFilter = true;
+// The farthest the targeting commands reach, measured as spells measure range: between the units' combat reach
 float targetingFarRange = 41.0f;
 
 // ClntObjMgrEnumObjects 0x468380: uint32_t __fastcall (callback, context), which calls the callback
@@ -76,7 +77,7 @@ bool targetNearestEnemy(float distanceLimit) {
 
     vector<mob_entity> mobs{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit);
+        float distance = unitDistance(player, unit, METER_RANGED);
         if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
             mobs.push_back(mob(unit, distance));
         }
@@ -94,7 +95,7 @@ bool targetEnemyWithMostHP(float distanceLimit) {
 
     vector<mob_entity> mobs{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit);
+        float distance = unitDistance(player, unit, METER_RANGED);
         if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
             mob_entity m = mob(unit, distance);
             m.currentHP = vanilla1121_unitCurrentHP(unit);
@@ -117,7 +118,7 @@ bool targetWorldBoss(float distanceLimit) {
 
     vector<mob_entity> mobs{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit);
+        float distance = unitDistance(player, unit, METER_RANGED);
         if (distance <= distanceLimit && vanilla1121_unitClassification(unit) == CLASSIFICATION_WORLDBOSS) {
             mobs.push_back(mob(unit, distance));
         }
@@ -242,7 +243,7 @@ bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, strin
 
     vector<mob_entity> list{};
     for (uint32_t unit : enemiesInCone()) {
-        mob_entity m = mob(unit, unitDistance(player, unit));
+        mob_entity m = mob(unit, unitDistance(player, unit, METER_RANGED));
         m.targetMark = vanilla1121_getTargetMark(m.GUID);
         if (m.targetMark > 0 && markInList(m.targetMark, priorityList) < priorityList.size()) {
             list.push_back(m);
