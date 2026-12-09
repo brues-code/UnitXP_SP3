@@ -38,117 +38,54 @@ local UNITXPSP3TOOLTIP = "UnitXP SP3 is running";
 
 local libIcon = LibStub("LibDBIcon-1.0");
 local libData = LibStub("LibDataBroker-1.1");
-local skipUpdateMessage = false;
 local original_CombatText_AddMessage = nil;
+
+local function UnitXP_SP3_toggleFrame()
+    if xpsp3Frame:IsShown() then
+        PlaySound("igMainMenuContinue");
+        xpsp3Frame:Hide();
+    else
+        PlaySound("igMainMenuOpen");
+        xpsp3Frame:Show();
+    end
+end
 
 function UnitXP_SP3_OnLoad()
     xpsp3Frame:RegisterEvent("ADDON_LOADED");
 end
 
 local function UnitXP_SP3_flashTaskbarIcon()
-    local test, result = pcall(UnitXP, "notify", "taskbarIcon");
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"notify taskbarIcon\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return nil;
-    end
-
-    return result;
+    return UnitXP("notify", "taskbarIcon");
 end
 
 local function UnitXP_SP3_playSystemDefaultSound()
-    local test, result = pcall(UnitXP, "notify", "systemSound", "SystemDefault");
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"notify systemSound\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return nil;
-    end
-
-    return result;
+    return UnitXP("notify", "systemSound", "SystemDefault");
 end
 
 local function UnitXP_SP3_FPScap(cap)
-    local test, result = pcall(UnitXP, "FPScap", cap);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"FPScap\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["FPScap"];
-    end
-
+    local result = UnitXP("FPScap", cap);
     UnitXP_SP3_Addon["FPScap"] = result;
     return UnitXP_SP3_Addon["FPScap"];
 end
 
 local function UnitXP_SP3_backgroundFPScap(cap)
-    local test, result = pcall(UnitXP, "backgroundFPScap", cap);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"backgroundFPScap\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["backgroundFPScap"];
-    end
-
+    local result = UnitXP("backgroundFPScap", cap);
     UnitXP_SP3_Addon["backgroundFPScap"] = result;
     return UnitXP_SP3_Addon["backgroundFPScap"];
 end
 
 local function UnitXP_SP3_setTargetingRangeConeFactor(factor)
-    local test, result = pcall(UnitXP, "target", "rangeCone", factor);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"target rangeCone\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["targetingRangeConeFactor"];
-    end
-
+    local result = UnitXP("target", "rangeCone", factor);
     UnitXP_SP3_Addon["targetingRangeConeFactor"] = result;
     return UnitXP_SP3_Addon["targetingRangeConeFactor"];
 end
 
 local function UnitXP_SP3_setModernNameplateDistance(enable)
-    local test, result = pcall(UnitXP, "modernNameplateDistance", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"modernNameplateDistance\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("modernNameplateDistance", enable);
 end
 
 local function UnitXP_SP3_setHideEXPtext(enable)
-    local test, result = pcall(UnitXP, "hideEXPtext", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"hideEXPtext\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("hideEXPtext", enable);
 end
 
 function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g, b, displayType, isStaggered)
@@ -168,14 +105,14 @@ function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g
         end
 
         if displayType == "crit" then
-            pcall(UnitXP, "addCombatText", "crit", message, r, g, b);
+            UnitXP("addCombatText", "crit", message, r, g, b);
         else
             if COMBAT_TEXT_FLOAT_MODE == "1" then
-                pcall(UnitXP, "addCombatText", "normal", message, r, g, b);
+                UnitXP("addCombatText", "normal", message, r, g, b);
             elseif COMBAT_TEXT_FLOAT_MODE == "2" then
-                pcall(UnitXP, "addCombatText", "downward", message, r, g, b);
+                UnitXP("addCombatText", "downward", message, r, g, b);
             else
-                pcall(UnitXP, "addCombatText", "arc", message, r, g, b);
+                UnitXP("addCombatText", "arc", message, r, g, b);
             end
         end
         return nil;
@@ -187,31 +124,12 @@ function UnitXP_SP3_detoured_CombatText_AddMessage(message, scrollFunction, r, g
 end
 
 local function UnitXP_SP3_combatTextSP3_debugText()
-    local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", "debugText");
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"combatTextSP3 debugText\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-
+    local result, scene_isEnabled = UnitXP("combatTextSP3", "debugText");
     UnitXP_SP3_Print("UnitXP_SP3 floating combat text debug: " .. result);
 end
 
 local function UnitXP_SP3_combatTextSP3(enable)
-    local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"combatTextSP3\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-
+    local result, scene_isEnabled = UnitXP("combatTextSP3", enable);
     if type(result) ~= "boolean" then
         result = false;
         UnitXP_SP3_Print(
@@ -226,17 +144,7 @@ local function UnitXP_SP3_combatTextSP3(enable)
 end
 
 local function UnitXP_SP3_combatTextSP3_fontSize(size)
-    local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", "setFontSize", size);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"combatTextSP3 setFontSize\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["combatTextSP3_fontSize"];
-    end
-
+    local result, scene_isEnabled = UnitXP("combatTextSP3", "setFontSize", size);
     if type(result) ~= "number" then
         result = 40;
         UnitXP_SP3_Print(
@@ -252,17 +160,7 @@ local function UnitXP_SP3_combatTextSP3_fontSize(size)
 end
 
 local function UnitXP_SP3_combatTextSP3_fontName(name)
-    local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", "setFontName", name);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"combatTextSP3 setFontName\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["combatTextSP3_fontName"];
-    end
-
+    local result, scene_isEnabled = UnitXP("combatTextSP3", "setFontName", name);
     if type(result) ~= "string" then
         result = "Cambria";
         UnitXP_SP3_Print(
@@ -278,17 +176,7 @@ local function UnitXP_SP3_combatTextSP3_fontName(name)
 end
 
 local function UnitXP_SP3_combatTextSP3_nameplateHeight(size)
-    local test, result, scene_isEnabled = pcall(UnitXP, "combatTextSP3", "setNameplateHeight", size);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"combatTextSP3 setNameplateHeight\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["combatTextSP3_nameplateHeight"];
-    end
-
+    local result, scene_isEnabled = UnitXP("combatTextSP3", "setNameplateHeight", size);
     if type(result) ~= "number" then
         result = 55;
         UnitXP_SP3_Print(
@@ -304,73 +192,23 @@ local function UnitXP_SP3_combatTextSP3_nameplateHeight(size)
 end
 
 local function UnitXP_SP3_setPrioritizeTargetNameplate(enable)
-    local test, result = pcall(UnitXP, "prioritizeTargetNameplate", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"prioritizeTargetNameplate\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("prioritizeTargetNameplate", enable);
 end
 
 local function UnitXP_SP3_setPrioritizeMarkedNameplate(enable)
-    local test, result = pcall(UnitXP, "prioritizeMarkedNameplate", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"prioritizeMarkedNameplate\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("prioritizeMarkedNameplate", enable);
 end
 
 local function UnitXP_SP3_setNameplateCombatFilter(enable)
-    local test, result = pcall(UnitXP, "nameplateCombatFilter", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"nameplateCombatFilter\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("nameplateCombatFilter", enable);
 end
 
 local function UnitXP_SP3_setHideCritterNameplate(enable)
-    local test, result = pcall(UnitXP, "hideCritterNameplate", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"hideCritterNameplate\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("hideCritterNameplate", enable);
 end
 
 local function UnitXP_SP3_setShowInCombatNameplatesNearPlayer(enable)
-    local test, result = pcall(UnitXP, "showInCombatNameplatesNearPlayer", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"showInCombatNameplatesNearPlayer\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("showInCombatNameplatesNearPlayer", enable);
 end
 
 local function UnitXP_SP3_setWeatherAlwaysClear(enable)
@@ -380,91 +218,31 @@ local function UnitXP_SP3_setWeatherAlwaysClear(enable)
     else
         subcmd = "enableRain";
     end
-    local test, result = pcall(UnitXP, "weatherAlwaysClear", subcmd);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"weatherAlwaysClear\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("weatherAlwaysClear", subcmd);
 end
 
 local function UnitXP_SP3_screenshotQuality(perfect)
-    local test, result = pcall(UnitXP, "screenshot", perfect);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"screenshot\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("screenshot", perfect);
 end
 
 local function UnitXP_SP3_setCameraPinHeight(enable)
-    local test, result = pcall(UnitXP, "cameraPinHeight", enable);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"cameraPinHeight\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return false;
-    end
-    return result;
+    return UnitXP("cameraPinHeight", enable);
 end
 
 local function UnitXP_SP3_setCameraHeight(value)
-    local test, result = pcall(UnitXP, "cameraVerticalDisplacement", "set", value);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"cameraVerticalDisplacement set\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["cameraHeight"];
-    end
-
+    local result = UnitXP("cameraVerticalDisplacement", "set", value);
     UnitXP_SP3_Addon["cameraHeight"] = result;
     return UnitXP_SP3_Addon["cameraHeight"];
 end
 
 local function UnitXP_SP3_setCameraPitch(value)
-    local test, result = pcall(UnitXP, "cameraPitch", "set", value);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"cameraPitch set\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["cameraPitch"];
-    end
-
+    local result = UnitXP("cameraPitch", "set", value);
     UnitXP_SP3_Addon["cameraPitch"] = result;
     return UnitXP_SP3_Addon["cameraPitch"];
 end
 
 local function UnitXP_SP3_setCameraHorizontalDisplacement(value)
-    local test, result = pcall(UnitXP, "cameraHorizontalDisplacement", "set", value);
-
-    if not test then
-        if not skipUpdateMessage then
-            skipUpdateMessage = true;
-            UnitXP_SP3_Print(
-                "UnitXP_SP3.dll failed to execute \"cameraHorizontalDisplacement set\". You might need to update UnitXP_SP3.dll to support this method.");
-        end
-        return UnitXP_SP3_Addon["cameraHorizontalDisplacement"];
-    end
-
+    local result = UnitXP("cameraHorizontalDisplacement", "set", value);
     UnitXP_SP3_Addon["cameraHorizontalDisplacement"] = result;
     return UnitXP_SP3_Addon["cameraHorizontalDisplacement"];
 end
@@ -664,8 +442,6 @@ function UnitXP_SP3_UI_OnClick(widget)
     xpsp3_editBox_combatTextSP3_fontSize:ClearFocus();
     xpsp3_editBox_combatTextSP3_nameplateHeight:ClearFocus();
     xpsp3_editBox_combatTextSP3_fontName:ClearFocus();
-
-    skipUpdateMessage = false;
 
     if string.find(widget:GetName(), "_editBox_") then
         PlaySound("igMainMenuContinue");
@@ -950,37 +726,15 @@ function UnitXP_SP3_OnEvent(event)
         xpsp3Frame:RegisterEvent("PLAYER_LOGIN");
         return;
     elseif event == "PLAYER_LOGIN" then
-        if pcall(UnitXP, "nop", "nop") == true then
-            UnitXP_SP3_reloadConfig();
-            original_CombatText_AddMessage = CombatText_AddMessage;
-            CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
+        UnitXP_SP3_reloadConfig();
+        original_CombatText_AddMessage = CombatText_AddMessage;
+        CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
 
-            local message = "UnitXP Service Pack 3 is loaded.";
-            local hasCOFFtimestamp, coffTimestamp = pcall(UnitXP, "version", "coffTimeDateStamp");
-            if hasCOFFtimestamp then
-                message = message .. " It was built on " .. date("%d %b %Y", coffTimestamp) .. ".";
-            end
-            UnitXP_SP3_Print(message);
-        else
-            UnitXP_SP3_Print("UnitXP Service Pack 3 didn't load properly.");
-            return;
-        end
+        UnitXP_SP3_Print("UnitXP Service Pack 3 is loaded. It was built on " .. date("%d %b %Y", UnitXP("version", "coffTimeDateStamp")) .. ".");
 
         -- Chat Command
         SLASH_UNITXP1 = "/unitxp";
-        SlashCmdList["UNITXP"] = function()
-            if pcall(UnitXP, "nop", "nop") == true then
-                if xpsp3Frame:IsShown() then
-                    PlaySound("igMainMenuContinue");
-                    xpsp3Frame:Hide();
-                else
-                    PlaySound("igMainMenuOpen");
-                    xpsp3Frame:Show();
-                end
-            else
-                UnitXP_SP3_Print("UnitXP Service Pack 3 didn't load properly.");
-            end
-        end
+        SlashCmdList["UNITXP"] = UnitXP_SP3_toggleFrame;
 
         if UnitXP_SP3_Addon["notify_flashTaskbarIcon"] ~= nil and
             UnitXP_SP3_Addon["notify_flashTaskbarIcon"]["PLAYER_REGEN_DISABLED"] == true and
@@ -995,19 +749,7 @@ function UnitXP_SP3_OnEvent(event)
         end
 
         local iconData = libData:NewDataObject("UnitXP SP3 icon data", {
-            OnClick = function()
-                if pcall(UnitXP, "nop", "nop") == true then
-                    if xpsp3Frame:IsShown() then
-                        PlaySound("igMainMenuContinue");
-                        xpsp3Frame:Hide();
-                    else
-                        PlaySound("igMainMenuOpen");
-                        xpsp3Frame:Show();
-                    end
-                else
-                    UnitXP_SP3_Print("UnitXP Service Pack 3 didn't load properly.");
-                end
-            end,
+            OnClick = UnitXP_SP3_toggleFrame,
             OnTooltipShow = function(tooltip)
                 tooltip:SetText(UNITXPSP3TOOLTIP);
             end,
