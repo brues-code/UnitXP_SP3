@@ -411,6 +411,44 @@ static int __fastcall detoured_UnitXP(void* L) {
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
+            // Crits pop like the stock client's ("wow") or fade in and shake ("classic")
+            if (subcmd == "setCritStyle" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
+                const bool wow = lua_tostring(L, 3) == "wow";
+                if (wow != worldText::wowStyleCrit) {
+                    worldText::wowStyleCrit = wow;
+                    scene_needReloadFont = true;
+                }
+                lua_pushstring(L, worldText::wowStyleCrit ? "wow" : "classic");
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
+            // How big a wow-style crit grows, in percent of the big font's size, 100 to 500
+            if (subcmd == "setCritPeakScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                const double percent = std::fmax(100.0, std::fmin(500.0, lua_tonumber(L, 3)));
+                worldText::critPeakScale = percent / 100.0;
+                lua_pushnumber(L, percent);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
+            // The size a wow-style crit settles at, in percent of the big font's size, 50 to 300
+            if (subcmd == "setCritEndScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                const double percent = std::fmax(50.0, std::fmin(300.0, lua_tonumber(L, 3)));
+                if (std::fabs(worldText::critEndScale - percent / 100.0) > 0.0001) {
+                    worldText::critEndScale = percent / 100.0;
+                    scene_needReloadFont = true;
+                }
+                lua_pushnumber(L, percent);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
+            // How long a wow-style crit takes to grow, in milliseconds, 10 to 1000
+            if (subcmd == "setCritPopUpTime" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                const double ms = std::fmax(10.0, std::fmin(1000.0, lua_tonumber(L, 3)));
+                worldText::critPopUpTime = ms / 1000.0;
+                lua_pushnumber(L, ms);
+                lua_pushboolean(L, scene_isEnabled);
+                return 2;
+            }
             if (subcmd == "debugText") {
                 lua_pushstring(L, scene_debugText());
                 lua_pushboolean(L, scene_isEnabled);

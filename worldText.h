@@ -13,6 +13,14 @@ namespace worldText {
     extern const int animationFPS;
     extern double nameplateHeight;
 
+    // Crits pop like the stock client's instead of fading in and shaking: they grow to critPeakScale over
+    // critPopUpTime seconds, settle to critEndScale and float up. The scales are of the big font's size; the huge
+    // font is made at critEndScale of it, so a settled crit draws at its own size.
+    extern bool wowStyleCrit;
+    extern double critPeakScale;
+    extern double critEndScale;
+    extern double critPopUpTime;
+
     enum FLOATING_DIRECTION { up, down, arc };
 
     class Floating {
@@ -73,6 +81,10 @@ namespace worldText {
 
         void draw();
         void push(int toX, int toY);
+
+        // The ways a crit moves: each sets the font, format, alpha and scale and gives the offset from its anchor
+        void classicAnimation(double frames, int& offsetX, int& offsetY);
+        void popAnimation(double seconds, int& offsetY);
         bool intersect(const RECT& rect) const;
 
         RECT m_rect;
@@ -89,6 +101,8 @@ namespace worldText {
 
         // Additional alpha blending
         double m_alpha;
+        // The draw scale, as a multiple of the big font's size
+        double m_scale;
         ID3DXFont* m_fontNormal;
         ID3DXFont* m_fontBig;
         ID3DXFont* m_fontHuge;

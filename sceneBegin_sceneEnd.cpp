@@ -216,6 +216,13 @@ void scene_end() {
 }
 
 // Creates a font of a face; false when D3DX cannot
+// The huge font draws a wow-style crit at its settled size, so it floats sharp; a classic crit only measures itself
+// with it
+static int scene_hugeFontSize() {
+    const int size = scene_fontSize + 15;
+    return worldText::wowStyleCrit ? static_cast<int>(size * worldText::critEndScale + 0.5) : size;
+}
+
 static bool scene_createFont(int height, UINT weight, const std::string& face, ID3DXFont** font) {
     return SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, height, 0, weight, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(face).c_str(), font));
 }
@@ -262,7 +269,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_fallbackHUGE == NULL) {
-            if (false == scene_createFont(scene_fontSize + 15, FW_HEAVY, scene_fallbackFontName, &scene_fallbackHUGE)) {
+            if (false == scene_createFont(scene_hugeFontSize(), FW_HEAVY, scene_fallbackFontName, &scene_fallbackHUGE)) {
                 scene_fallbackHUGE = NULL;
                 return false;
             }
@@ -309,7 +316,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_selectedHUGE == NULL) {
-            if (false == scene_createFont(scene_fontSize + 15, FW_HEAVY, scene_userSelectedFontName, &scene_selectedHUGE)) {
+            if (false == scene_createFont(scene_hugeFontSize(), FW_HEAVY, scene_userSelectedFontName, &scene_selectedHUGE)) {
                 scene_selectedHUGE = NULL;
                 return false;
             }
