@@ -11,4 +11,4 @@ libs\AceHook-3.0.lua
 libs\CallbackHandler-1.0.lua
 libs\LibDataBroker-1.1.lua
 libs\LibDBIcon-1.0.lua
-UnitXP_SP3_Addon.xml
+UnitXP_SP3_Addon.lua
