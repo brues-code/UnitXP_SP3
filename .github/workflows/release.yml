@@ -22,9 +22,11 @@ jobs:
         with:
           submodules: true
 
+      # a vN tag builds as that version; anything else is a development build ("dev")
       - name: Build
         run: |
-          cmake --workflow --preset release
+          cmake --preset release "-DUNITXP_TAG=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}"
+          cmake --build --preset release
           cmake --install build --config Release
 
       - name: Upload build artifacts

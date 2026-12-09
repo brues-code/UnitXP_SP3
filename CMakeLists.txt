@@ -61,6 +61,19 @@ target_include_directories(UnitXP_SP3 SYSTEM PRIVATE external/mingw-directx-head
 target_compile_definitions(UnitXP_SP3 PRIVATE WIN32_LEAN_AND_MEAN WINBOOL=BOOL)
 target_link_libraries(UnitXP_SP3 PRIVATE minhook)
 
+# The version is the release tag CI builds (-DUNITXP_TAG=vN), going on from upstream's numbering, and
+# UnitXP("version", "tag") answers it. Any other build answers "dev".
+set(UNITXP_TAG "" CACHE STRING "Release tag to build as (vN); empty for a development build")
+if (UNITXP_TAG STREQUAL "")
+    set(UNITXP_VERSION_TAG dev)
+elseif (UNITXP_TAG MATCHES "^v[0-9]+$")
+    set(UNITXP_VERSION_TAG ${UNITXP_TAG})
+else ()
+    message(FATAL_ERROR "UNITXP_TAG '${UNITXP_TAG}' is not vN")
+endif ()
+message(STATUS "UnitXP_SP3 version ${UNITXP_VERSION_TAG}")
+target_compile_definitions(UnitXP_SP3 PRIVATE UNITXP_VERSION_TAG="${UNITXP_VERSION_TAG}")
+
 # The UnitXP_SP3_Addon addon (embed/UnitXP_SP3_Addon) goes into the DLL as RCDATA resources, which
 # embedded_addon.cpp serves to the client in place of any copy in Interface\AddOns.
 include("${CMAKE_SOURCE_DIR}/cmake/embed_addon.cmake")

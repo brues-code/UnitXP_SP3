@@ -320,8 +320,9 @@ static int __fastcall detoured_UnitXP(void* L) {
                 lua_pushnumber(L, coffTimeDateStamp());
                 return 1;
             }
-            if (subcmd == "additionalInformation") {
-                lua_pushstring(L, "Konaka-main");
+            // The release tag this DLL was built from (CMakeLists.txt), or "dev"
+            if (subcmd == "tag") {
+                lua_pushstring(L, UNITXP_VERSION_TAG);
                 return 1;
             }
         }

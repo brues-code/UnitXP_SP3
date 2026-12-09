@@ -752,7 +752,7 @@ function UnitXP_SP3_OnEvent(event)
         original_CombatText_AddMessage = CombatText_AddMessage;
         CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
 
-        UnitXP_SP3_Print("UnitXP Service Pack 3 is loaded. It was built on " .. date("%d %b %Y", UnitXP("version", "coffTimeDateStamp")) .. ".");
+        UnitXP_SP3_Print("UnitXP Service Pack 3 " .. UnitXP("version", "tag") .. " is loaded. It was built on " .. date("%d %b %Y", UnitXP("version", "coffTimeDateStamp")) .. ".");
 
         -- Chat Command
         SLASH_UNITXP1 = "/unitxp";
