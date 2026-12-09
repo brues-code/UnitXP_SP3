@@ -27,33 +27,9 @@ add_library(minhook STATIC
 )
 target_include_directories(minhook PUBLIC external/minhook/include)
 
-add_library(UnitXP_SP3 SHARED
-        src/coffTimeDateStamp.cpp
-        src/distanceBetween.cpp
-        src/dllmain.cpp
-        src/editCamera.cpp
-        src/embedded_addon.cpp
-        src/edit_CWorld_Intersect.cpp
-        src/FPScap.cpp
-        src/gameQuit.cpp
-        src/gameSocket.cpp
-        src/hooks.cpp
-        src/inSight.cpp
-        src/LuaDebug.cpp
-        src/modernNameplateDistance.cpp
-        src/notifyOS.cpp
-        src/performanceProfiling.cpp
-        src/sceneBegin_sceneEnd.cpp
-        src/screenshot.cpp
-        src/settings.cpp
-        src/stb_image_write.cpp
-        src/targeting.cpp
-        src/timer.cpp
-        src/utf8_to_utf16.cpp
-        src/Vanilla1121_functions.cpp
-        src/weather.cpp
-        src/worldText.cpp
-)
+# Every source in src; adding or removing one reconfigures through CONFIGURE_DEPENDS
+file(GLOB sources CONFIGURE_DEPENDS src/*.cpp)
+add_library(UnitXP_SP3 SHARED ${sources})
 
 # The Windows SDK no longer has the D3DX9 headers; the external/mingw-directx-headers submodule has
 # clean-room ones. They name BOOL WINBOOL, a mingw alias. UnitXP loads d3dx9_43.dll at run time, so
