@@ -7,6 +7,7 @@
 #include <sstream>
 #include <fstream>
 #include <limits>
+#include <unordered_map>
 
 #include <Windows.h>
 
@@ -37,9 +38,60 @@ HMODULE moduleSelf = 0;
 // Script::UnitXP 0x517350, the client's Lua UnitXP(), which UnitXP_SP3 extends with its commands
 static LUA_CFUNCTION p_original_UnitXP = NULL;
 
+// The commands that switch a setting: "enable" turns it on and "disable" off; each answers the setting
+static const unordered_map<string, bool*> switches = {
+    { "modernNameplateDistance", &modernNameplateDistance },
+    { "hideCritterNameplate", &hideCritterNameplate },
+    { "prioritizeTargetNameplate", &prioritizeTargetNameplate },
+    { "prioritizeMarkedNameplate", &prioritizeMarkedNameplate },
+    { "nameplateCombatFilter", &nameplateCombatFilter },
+    { "showInCombatNameplatesNearPlayer", &showInCombatNameplatesNearPlayer },
+    { "cameraFollowTarget", &cameraFollowTarget },
+    { "cameraOrganicSmooth", &cameraOrganicSmooth },
+    { "cameraPinHeight", &cameraPinHeight },
+    { "hideEXPtext", &scene_hideEXPtext },
+};
+
+// The camera commands: "set" with a number stores it, clamped to the range; each answers the setting
+struct CameraSetting {
+    float* value;
+    float min;
+    float max;
+};
+static const unordered_map<string, CameraSetting> cameraSettings = {
+    { "cameraHeight", { &cameraVerticalAddend, 0.0f, 4.0f } },
+    { "cameraVerticalDisplacement", { &cameraVerticalAddend, -1.0f, 4.0f } },
+    { "cameraHorizontalDisplacement", { &cameraHorizontalAddend, -4.0f, 4.0f } },
+    { "cameraPitch", { &cameraPitchAddend, 0.0f, 0.3f } },
+};
+
 static int __fastcall detoured_UnitXP(void* L) {
     if (lua_gettop(L) >= 2) {
         string cmd{ lua_tostring(L, 1) };
+
+        auto sw = switches.find(cmd);
+        if (sw != switches.end()) {
+            string subcmd{ lua_tostring(L, 2) };
+            if (subcmd == "enable") {
+                *sw->second = true;
+            }
+            else if (subcmd == "disable") {
+                *sw->second = false;
+            }
+            lua_pushboolean(L, *sw->second);
+            return 1;
+        }
+
+        auto camera = cameraSettings.find(cmd);
+        if (camera != cameraSettings.end()) {
+            if (string{ lua_tostring(L, 2) } == "set" && lua_isnumber(L, 3)) {
+                float value = static_cast<float>(lua_tonumber(L, 3));
+                *camera->second.value = value < camera->second.min ? camera->second.min : value > camera->second.max ? camera->second.max : value;
+            }
+            lua_pushnumber(L, *camera->second.value);
+            return 1;
+        }
+
 
         if (cmd == "addCombatText" && lua_gettop(L) >= 6) {
             std::string type{ lua_tostring(L,2) };
@@ -241,72 +293,6 @@ static int __fastcall detoured_UnitXP(void* L) {
                 return 1;
             }
         }
-        else if (cmd == "modernNameplateDistance") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                modernNameplateDistance = true;
-            }
-            else if (subcmd == "disable") {
-                modernNameplateDistance = false;
-            }
-            lua_pushboolean(L, modernNameplateDistance);
-            return 1;
-        }
-        else if (cmd == "hideCritterNameplate") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                hideCritterNameplate = true;
-            }
-            else if (subcmd == "disable") {
-                hideCritterNameplate = false;
-            }
-            lua_pushboolean(L, hideCritterNameplate);
-            return 1;
-        }
-        else if (cmd == "prioritizeTargetNameplate") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                prioritizeTargetNameplate = true;
-            }
-            else if (subcmd == "disable") {
-                prioritizeTargetNameplate = false;
-            }
-            lua_pushboolean(L, prioritizeTargetNameplate);
-            return 1;
-        }
-        else if (cmd == "prioritizeMarkedNameplate") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                prioritizeMarkedNameplate = true;
-            }
-            else if (subcmd == "disable") {
-                prioritizeMarkedNameplate = false;
-            }
-            lua_pushboolean(L, prioritizeMarkedNameplate);
-            return 1;
-        }
-        else if (cmd == "nameplateCombatFilter") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                nameplateCombatFilter = true;
-            }
-            else if (subcmd == "disable") {
-                nameplateCombatFilter = false;
-            }
-            lua_pushboolean(L, nameplateCombatFilter);
-            return 1;
-        }
-        else if (cmd == "showInCombatNameplatesNearPlayer") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                showInCombatNameplatesNearPlayer = true;
-            }
-            else if (subcmd == "disable") {
-                showInCombatNameplatesNearPlayer = false;
-            }
-            lua_pushboolean(L, showInCombatNameplatesNearPlayer);
-            return 1;
-        }
         else if (cmd == "FPScap") {
             if (lua_isnumber(L, 2)) {
                 double v = lua_tonumber(L, 2);
@@ -321,99 +307,6 @@ static int __fastcall detoured_UnitXP(void* L) {
                 fpsCapBackground = v < 1 ? 0 : v > 500 ? 500 : static_cast<int>(v);
             }
             lua_pushnumber(L, fpsCapBackground);
-            return 1;
-        }
-        else if (cmd == "cameraHeight") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "set" && lua_isnumber(L, 3)) {
-                float userValue = static_cast<float>(lua_tonumber(L, 3));
-                if (userValue < 0.0f) {
-                    userValue = 0.0f;
-                }
-                if (userValue > 4.0f) {
-                    userValue = 4.0f;
-                }
-                cameraVerticalAddend = userValue;
-            }
-            lua_pushnumber(L, cameraVerticalAddend);
-            return 1;
-        }
-        else if (cmd == "cameraVerticalDisplacement") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "set" && lua_isnumber(L, 3)) {
-                float userValue = static_cast<float>(lua_tonumber(L, 3));
-                if (userValue < -1.0f) {
-                    userValue = -1.0f;
-                }
-                if (userValue > 4.0f) {
-                    userValue = 4.0f;
-                }
-                cameraVerticalAddend = userValue;
-            }
-            lua_pushnumber(L, cameraVerticalAddend);
-            return 1;
-        }
-        else if (cmd == "cameraHorizontalDisplacement") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "set" && lua_isnumber(L, 3)) {
-                float userValue = static_cast<float>(lua_tonumber(L, 3));
-                if (userValue < -4.0f) {
-                    userValue = -4.0f;
-                }
-                if (userValue > 4.0f) {
-                    userValue = 4.0f;
-                }
-                cameraHorizontalAddend = userValue;
-            }
-            lua_pushnumber(L, cameraHorizontalAddend);
-            return 1;
-        }
-        else if (cmd == "cameraPitch") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "set" && lua_isnumber(L, 3)) {
-                float userValue = static_cast<float>(lua_tonumber(L, 3));
-                if (userValue < 0.0f) {
-                    userValue = 0.0f;
-                }
-                if (userValue > 0.3f) {
-                    userValue = 0.3f;
-                }
-                cameraPitchAddend = userValue;
-            }
-            lua_pushnumber(L, cameraPitchAddend);
-            return 1;
-        }
-        else if (cmd == "cameraFollowTarget") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                cameraFollowTarget = true;
-            }
-            if (subcmd == "disable") {
-                cameraFollowTarget = false;
-            }
-            lua_pushboolean(L, cameraFollowTarget);
-            return 1;
-        }
-        else if (cmd == "cameraOrganicSmooth") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                cameraOrganicSmooth = true;
-            }
-            if (subcmd == "disable") {
-                cameraOrganicSmooth = false;
-            }
-            lua_pushboolean(L, cameraOrganicSmooth);
-            return 1;
-        }
-        else if (cmd == "cameraPinHeight") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                cameraPinHeight = true;
-            }
-            if (subcmd == "disable") {
-                cameraPinHeight = false;
-            }
-            lua_pushboolean(L, cameraPinHeight);
             return 1;
         }
         else if (cmd == "nop") {
@@ -483,17 +376,6 @@ static int __fastcall detoured_UnitXP(void* L) {
                 lua_pushboolean(L, !weather_noSandstorm);
                 return 3;
             }
-        }
-        else if (cmd == "hideEXPtext") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                scene_hideEXPtext = true;
-            }
-            if (subcmd == "disable") {
-                scene_hideEXPtext = false;
-            }
-            lua_pushboolean(L, scene_hideEXPtext);
-            return 1;
         }
         else if (cmd == "combatTextSP3") {
             string subcmd{ lua_tostring(L, 2) };
