@@ -97,6 +97,10 @@ static int shouldHaveNameplate(void* voidUnit) {
         }
     }
 
+    if (modernNameplateDistance == false) {
+        return 1;
+    }
+
     bool inSight = (camera_inSight(reinterpret_cast<uint32_t>(voidUnit)) > 0);
 
     C3Vector pos0 = editCamera_translatedPosition();
@@ -135,7 +139,7 @@ static void refreshMarkStatus() {
 }
 
 static void __fastcall detoured_renderCallback(void* self, void* edx) {
-    if (self && modernNameplateDistance && prioritizeMarkedNameplate) {
+    if (self && prioritizeMarkedNameplate) {
         refreshMarkStatus();
     }
 
@@ -148,7 +152,7 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
 // here once the client's own tests pass (alive, on screen, within 20 yards, its side switched on), else releases
 // it. A unit UnitXP turns away is released the same way, so a plate it already had goes too.
 static void __fastcall detoured_updateNamePlate(void* self, void* edx, void* unknown1, void* unknown2) {
-    if (modernNameplateDistance && vanilla1121_isUnit(reinterpret_cast<uint32_t>(self)) && shouldHaveNameplate(self) == 0) {
+    if (vanilla1121_isUnit(reinterpret_cast<uint32_t>(self)) && shouldHaveNameplate(self) == 0) {
         p_releaseNamePlate(reinterpret_cast<uint32_t>(self));
         return;
     }

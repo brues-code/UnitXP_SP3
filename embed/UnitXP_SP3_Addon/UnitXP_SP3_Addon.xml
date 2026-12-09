@@ -212,7 +212,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("Other nameplates would disappear when a target is selected");
-				xpsp3tooltip:AddLine("Need Proper Nameplates Occlusion to be also enabled",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
@@ -238,7 +237,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("Other nameplates would disappear when some nameplates are raid-marked");
-				xpsp3tooltip:AddLine("Need Proper Nameplates Occlusion to be also enabled",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
@@ -264,7 +262,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("Aside from prioritized nameplates, only those in-combat/damaged/PvP-flagged nameplates would be shown");
-				xpsp3tooltip:AddLine("Need Proper Nameplates Occlusion to be also enabled",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
@@ -290,7 +287,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("Aside from prioritized nameplates, only those in-combat critters would have nameplates");
-				xpsp3tooltip:AddLine("Need Proper Nameplates Occlusion to be also enabled",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
@@ -316,7 +312,6 @@
 					<OnEnter>
             	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
             	xpsp3tooltip:SetText("In-combat nameplates in small range would be shown regardless of occlusion");
-				xpsp3tooltip:AddLine("Need Proper Nameplates Occlusion to be also enabled",1,1,1);
             	xpsp3tooltip:Show();
           		</OnEnter>
 					<OnLeave>
