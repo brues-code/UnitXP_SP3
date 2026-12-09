@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -28,7 +28,7 @@ jobs:
           cmake --install build --config Release
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: UnitXP_SP3
           path: artifact/*
@@ -43,7 +43,7 @@ jobs:
 
     steps:
       # the DLL carries the addon, so the release is the build's files alone
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: UnitXP_SP3
           path: UnitXP_SP3-${{ github.ref_name }}
@@ -53,7 +53,7 @@ jobs:
         run: Compress-Archive UnitXP_SP3-${{ github.ref_name }} UnitXP_SP3-${{ github.ref_name }}.zip
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           fail_on_unmatched_files: true
