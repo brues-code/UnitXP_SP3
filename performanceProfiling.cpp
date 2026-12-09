@@ -1,5 +1,4 @@
 ﻿#include <sstream>
-#include <unordered_map>
 #include <cstdint>
 
 #include <Windows.h>
@@ -9,93 +8,59 @@
 #include "gameSocket.h"
 #include "sceneBegin_sceneEnd.h"
 
-static const int perfSlotsTotal = 16;
+static const char* const perfSlotNames[PERF_SLOT_COUNT] = { "CWorld_Intersect", "original RenderWorld" };
 
-static LARGE_INTEGER perfStart[perfSlotsTotal] = {};
-static LARGE_INTEGER perfEnd[perfSlotsTotal] = {};
-static LARGE_INTEGER perfSampleCount[perfSlotsTotal] = {};
-static LARGE_INTEGER perfTotalTime[perfSlotsTotal] = {};
-static LARGE_INTEGER perfWorst[perfSlotsTotal] = {};
-static LARGE_INTEGER perfLast[perfSlotsTotal] = {};
+struct PerfTotals {
+    int64_t samples;
+    int64_t total;
+    int64_t worst;
+};
+static PerfTotals perfTotals[PERF_SLOT_COUNT] = {};
 
-static LARGE_INTEGER performanceCounterFrequency = {};
-static std::unordered_map<int, std::string> perfSlotsName{};
-
-void perfMarkStart(int perfPoint) {
-    if (perfPoint >= perfSlotsTotal) {
-        // Not enough perf slots
-        return;
-    }
-
-    QueryPerformanceCounter(&perfStart[perfPoint]);
+PerfScope::PerfScope(PerfSlot slot) : m_slot(slot) {
+    QueryPerformanceCounter(&m_start);
 }
 
-void perfMarkEnd(int perfPoint) {
-    if (perfPoint >= perfSlotsTotal) {
-        // Not enough perf slots
-        return;
+PerfScope::~PerfScope() {
+    LARGE_INTEGER end = {};
+    QueryPerformanceCounter(&end);
+    const int64_t delta = end.QuadPart - m_start.QuadPart;
+
+    PerfTotals& totals = perfTotals[m_slot];
+    totals.samples++;
+    totals.total += delta;
+    if (delta > totals.worst) {
+        totals.worst = delta;
     }
-
-    QueryPerformanceCounter(&perfEnd[perfPoint]);
-
-    LARGE_INTEGER delta = {};
-    delta.QuadPart = perfEnd[perfPoint].QuadPart - perfStart[perfPoint].QuadPart;
-
-    if (delta.QuadPart > perfWorst[perfPoint].QuadPart) {
-        perfWorst[perfPoint].QuadPart = delta.QuadPart;
-    }
-
-    perfTotalTime[perfPoint].QuadPart += delta.QuadPart;
-
-    perfSampleCount[perfPoint].QuadPart++;
 }
 
 void perfReset() {
-    QueryPerformanceFrequency(&performanceCounterFrequency);
-
-    for (int i = 0; i < perfSlotsTotal; ++i) {
-        perfStart[i].QuadPart = 0;
-        perfEnd[i].QuadPart = 0;
-        perfSampleCount[i].QuadPart = 0;
-        perfTotalTime[i].QuadPart = 0;
-        perfWorst[i].QuadPart = 0;
-        perfLast[i].QuadPart = 0;
-    }
-}
-
-void perfSetSlotName(int slot, std::string name) {
-    if (slot >= perfSlotsTotal) {
-        // Not enough perf slots
-        return;
-    }
-
-    // the "if" check could avoid 1 copy
-    if (perfSlotsName.find(slot) == perfSlotsName.end()) {
-        perfSlotsName[slot] = name;
+    for (PerfTotals& totals : perfTotals) {
+        totals = {};
     }
 }
 
 LARGE_INTEGER getPerformanceCounterFrequency() {
-    return performanceCounterFrequency;
+    static const LARGE_INTEGER frequency = [] {
+        LARGE_INTEGER f = {};
+        QueryPerformanceFrequency(&f);
+        return f;
+    }();
+    return frequency;
 }
 
-static std::string timeString(const LARGE_INTEGER& t) {
-    LARGE_INTEGER temp = {};
-    temp.QuadPart = (t.QuadPart * 1000000) / performanceCounterFrequency.QuadPart;
-
-    std::string unit{ "us" };
-
-    if (temp.QuadPart / 1000 / 1000 >= 1) {
-        temp.QuadPart = t.QuadPart / performanceCounterFrequency.QuadPart;
-        unit = "s";
-    }
-    else if (temp.QuadPart / 1000 >= 10) {
-        temp.QuadPart = (t.QuadPart * 1000) / performanceCounterFrequency.QuadPart;
-        unit = "ms";
-    }
-
+static std::string timeString(int64_t ticks) {
+    const int64_t frequency = getPerformanceCounterFrequency().QuadPart;
     std::stringstream ss;
-    ss << temp.QuadPart << unit;
+    if (ticks >= frequency) {
+        ss << ticks / frequency << "s";
+    }
+    else if (ticks * 1000 / frequency >= 10) {
+        ss << ticks * 1000 / frequency << "ms";
+    }
+    else {
+        ss << ticks * 1000000 / frequency << "us";
+    }
     return ss.str();
 }
 
@@ -105,34 +70,18 @@ std::string perfSummary() {
     ss << "TCP quick ACK: " << gameSocket_isQuickACK() << std::endl;
     ss << "IP smaller MTU: " << gameSocket_hasSmallerMTU() << std::endl;
     ss << scene_debugText() << std::endl;
-    for (int i = 0; i < perfSlotsTotal; ++i) {
-        if (perfSampleCount[i].QuadPart == 0) {
+    for (int i = 0; i < PERF_SLOT_COUNT; ++i) {
+        const PerfTotals& totals = perfTotals[i];
+        if (totals.samples == 0) {
             continue;
         }
 
-        LARGE_INTEGER average = {};
-        average.QuadPart = perfTotalTime[i].QuadPart / perfSampleCount[i].QuadPart;
-
-        auto ni = perfSlotsName.find(i);
-        if (ni != perfSlotsName.end()) {
-            ss << "=== Profiling: " << ni->second << " ===" << std::endl;
-        }
-        else {
-            ss << "=== Profiling point " << i << " ===" << std::endl;
-        }
-        ss << "samples: " << perfSampleCount[i].QuadPart << std::endl;
-        ss << "worst: " << timeString(perfWorst[i]) << std::endl;
-        ss << "average: " << timeString(average) << std::endl;
-        ss << "total: " << timeString(perfTotalTime[i]) << std::endl;
-
-        if (perfLast[i].QuadPart > 0) {
-            LARGE_INTEGER delta = {}, now = {};
-
-            QueryPerformanceCounter(&now);
-            delta.QuadPart = now.QuadPart - perfLast[i].QuadPart;
-            ss << "last: " << timeString(delta) << " ago" << std::endl;
-        }
+        ss << "=== Profiling: " << perfSlotNames[i] << " ===" << std::endl;
+        ss << "samples: " << totals.samples << std::endl;
+        ss << "worst: " << timeString(totals.worst) << std::endl;
+        ss << "average: " << timeString(totals.total / totals.samples) << std::endl;
+        ss << "total: " << timeString(totals.total) << std::endl;
     }
-    
+
     return ss.str();
 }

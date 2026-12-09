@@ -157,10 +157,8 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
         }
     }
 
-    perfSetSlotName(3, "original RenderWorld");
-    perfMarkStart(3);
+    PerfScope perf(PERF_RENDER_WORLD);
     p_original_renderCallback(self, edx);
-    perfMarkEnd(3);
 }
 
 

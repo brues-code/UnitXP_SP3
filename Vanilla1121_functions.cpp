@@ -225,13 +225,8 @@ bool CWorld_Intersect(const C3Vector* p1, const C3Vector* p2, C3Vector* intersec
         return false;
     }
 
-    std::string perfName = "CWorld_Intersect";
-    perfSetSlotName(0, perfName);
-    perfMarkStart(0);
-    bool result = p_CWorld_Intersect(p1, p2, 0, intersectPoint, distance, intersectFlag);
-    perfMarkEnd(0);
-
-    return result;
+    PerfScope perf(PERF_INTERSECT);
+    return p_CWorld_Intersect(p1, p2, 0, intersectPoint, distance, intersectFlag);
 }
 
 uint32_t vanilla1121_unitObject(const uint64_t guid) {
