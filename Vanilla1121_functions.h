@@ -177,6 +177,8 @@ double vanilla1121_unitMaximumHP(uint32_t unit);
 bool vanilla1121_inWorld();
 // Get in-game object type
 int vanilla1121_objectType(uint32_t targetObject);
+// True for a unit or a player, false for any other object or none
+bool vanilla1121_isUnit(uint32_t object);
 // Get unit's target. This function has a delay when switching target. I suspect its data reqires network commnication to server.
 uint64_t vanilla1121_unitTargetGUID(uint32_t unit);
 // Get unit's creature type. Returns -1 when unit is 0 or return original function's result.

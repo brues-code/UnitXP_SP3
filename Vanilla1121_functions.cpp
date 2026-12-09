@@ -409,6 +409,11 @@ int vanilla1121_objectType(uint32_t targetObject) {
     return *reinterpret_cast<int*>(targetObject + 0x14);
 }
 
+bool vanilla1121_isUnit(uint32_t object) {
+    const int type = vanilla1121_objectType(object);
+    return type == OBJECT_TYPE_Unit || type == OBJECT_TYPE_Player;
+}
+
 
 int vanilla1121_unitCanBeAttacked(uint32_t unit) {
     uint32_t target = unit;

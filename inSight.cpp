@@ -141,12 +141,10 @@ int UnitXP_behind(const void* mevoid, const void* mobvoid) {
         return -1;
     }
 
-    if (vanilla1121_objectType(unitMe) != OBJECT_TYPE_Unit &&
-        vanilla1121_objectType(unitMe) != OBJECT_TYPE_Player) {
+    if (vanilla1121_isUnit(unitMe) == false) {
         return -1;
     }
-    if (vanilla1121_objectType(unitMob) != OBJECT_TYPE_Unit &&
-        vanilla1121_objectType(unitMob) != OBJECT_TYPE_Player) {
+    if (vanilla1121_isUnit(unitMob) == false) {
         return -1;
     }
 
@@ -171,8 +169,7 @@ int UnitXP_behind(const void* mevoid, const void* mobvoid) {
         if (mobTargetGUID > 0) {
             uint32_t unitMobTarget = vanilla1121_getVisiableObject(mobTargetGUID);
             if (unitMobTarget > 0 && (unitMobTarget & 1) == 0) {
-                if (vanilla1121_objectType(unitMobTarget) == OBJECT_TYPE_Unit ||
-                    vanilla1121_objectType(unitMobTarget) == OBJECT_TYPE_Player) {
+                if (vanilla1121_isUnit(unitMobTarget)) {
                     C3Vector posMobTarget = vanilla1121_unitPosition(unitMobTarget);
                     if (UnitXP_inSight(reinterpret_cast<void*>(unitMob), reinterpret_cast<void*>(unitMobTarget)) > 0) {
                         vecForward.x = posMobTarget.x - posMob.x;
@@ -267,7 +264,7 @@ int camera_inSight(const void* unitvoid) {
         return -1;
     }
 
-    if (vanilla1121_objectType(unit) != OBJECT_TYPE_Player && vanilla1121_objectType(unit) != OBJECT_TYPE_Unit) {
+    if (vanilla1121_isUnit(unit) == false) {
         return -1;
     }
 
@@ -321,12 +318,10 @@ int UnitXP_inSight(const void* unit0void, const void* unit1void) {
         return -1;
     }
 
-    if (vanilla1121_objectType(unit0) != OBJECT_TYPE_Unit &&
-        vanilla1121_objectType(unit0) != OBJECT_TYPE_Player) {
+    if (vanilla1121_isUnit(unit0) == false) {
         return -1;
     }
-    if (vanilla1121_objectType(unit1) != OBJECT_TYPE_Unit &&
-        vanilla1121_objectType(unit1) != OBJECT_TYPE_Player) {
+    if (vanilla1121_isUnit(unit1) == false) {
         return -1;
     }
 

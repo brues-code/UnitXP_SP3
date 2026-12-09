@@ -28,12 +28,10 @@ float UnitXP_distanceBetween(const void* unit0void, const void* unit1void, dista
         return 0.0f;
     }
 
-    if (vanilla1121_objectType(unit0) != OBJECT_TYPE_Unit &&
-        vanilla1121_objectType(unit0) != OBJECT_TYPE_Player) {
+    if (vanilla1121_isUnit(unit0) == false) {
         return -1;
     }
-    if (vanilla1121_objectType(unit1) != OBJECT_TYPE_Unit &&
-        vanilla1121_objectType(unit1) != OBJECT_TYPE_Player) {
+    if (vanilla1121_isUnit(unit1) == false) {
         return -1;
     }
 

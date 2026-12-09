@@ -71,7 +71,7 @@ static int shouldHaveNameplate(void* voidUnit) {
     }
 
     if (hideCritterNameplate) {
-        bool typeCheck = (vanilla1121_objectType(reinterpret_cast<uint32_t>(voidUnit)) == OBJECT_TYPE_Unit || vanilla1121_objectType(reinterpret_cast<uint32_t>(voidUnit)) == OBJECT_TYPE_Player)
+        bool typeCheck = vanilla1121_isUnit(reinterpret_cast<uint32_t>(voidUnit))
             && vanilla1121_unitCreatureType(reinterpret_cast<uint32_t>(voidUnit)) == 8;
         if (typeCheck) {
             bool inCombat = vanilla1121_unitInCombat(reinterpret_cast<uint32_t>(voidUnit));
@@ -136,9 +136,6 @@ static void refreshMarkStatus() {
 
 static void __fastcall detoured_renderCallback(void* self, void* edx) {
     if (self && modernNameplateDistance) {
-        // perfSetSlotName(1, "remove nameplate");
-        // perfMarkStart(1);
-
         if (prioritizeMarkedNameplate) {
             refreshMarkStatus();
         }
@@ -152,27 +149,12 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
             uint64_t guidUnderNameplate = *reinterpret_cast<uint64_t*>(nameplate_item + 0x4e8);
 
             uint32_t unitUnderNameplate = vanilla1121_getVisiableObject(guidUnderNameplate);
-
-            if (unitUnderNameplate == 0 || (unitUnderNameplate & 1) != 0) {
-                nameplate_item = next_item;
-                continue;
-            }
-
-            // While it unlikely exists, we skip object which is not Unit.
-            int type = vanilla1121_objectType(unitUnderNameplate);
-            if (type != OBJECT_TYPE_Unit && type != OBJECT_TYPE_Player) {
-                nameplate_item = next_item;
-                continue;
-            }
-
-            if (shouldHaveNameplate(reinterpret_cast<void*>(unitUnderNameplate)) == 0) {
+            if (vanilla1121_isUnit(unitUnderNameplate) && shouldHaveNameplate(reinterpret_cast<void*>(unitUnderNameplate)) == 0) {
                 p_releaseNamePlate(unitUnderNameplate);
             }
 
             nameplate_item = next_item;
         }
-
-        // perfMarkEnd(1);
     }
 
     perfSetSlotName(3, "original RenderWorld");
@@ -183,25 +165,8 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
 
 
 static void __fastcall detoured_updateNamePlate(void* self, void* edx, void* unknown1, void* unknown2) {
-    if (self && modernNameplateDistance) {
-        // perfSetSlotName(2, "add nameplate");
-        // perfMarkStart(2);
-
-        uint32_t unit = reinterpret_cast<uint32_t>(self);
-        if (unit == 0 || (unit & 1) != 0) {
-            //perfMarkEnd(2);
-            return;
-        }
-
-        // While it unlikely exists, we skip object which is not Unit.
-        int type = vanilla1121_objectType(unit);
-        if (type == OBJECT_TYPE_Unit || type == OBJECT_TYPE_Player) {
-            if (shouldHaveNameplate(self) == 0) {
-                //perfMarkEnd(2);
-                return;
-            }
-        }
-        // perfMarkEnd(2);
+    if (modernNameplateDistance && vanilla1121_isUnit(reinterpret_cast<uint32_t>(self)) && shouldHaveNameplate(self) == 0) {
+        return;
     }
     p_original_updateNamePlate(self, edx, unknown1, unknown2);
 }

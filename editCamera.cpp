@@ -95,7 +95,7 @@ static float cameraUnitEyeHeight(const uint32_t camera) {
     if (lookingAtUnit == 0) {
         return 0.0f;
     }
-    if (vanilla1121_objectType(lookingAtUnit) != OBJECT_TYPE_Player && vanilla1121_objectType(lookingAtUnit) != OBJECT_TYPE_Unit) {
+    if (vanilla1121_isUnit(lookingAtUnit) == false) {
         return 0.0f;
     }
 
@@ -384,7 +384,7 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
 
         uint32_t u = vanilla1121_getVisiableObject(vanilla1121_getCameraLookingAtGUID(camera));
         if (u > 0 &&
-            (vanilla1121_objectType(u) == OBJECT_TYPE_Player || vanilla1121_objectType(u) == OBJECT_TYPE_Unit)) {
+            vanilla1121_isUnit(u)) {
 
             cameraTranslatedPosition = cameraTranslate(camera, cameraHorizontalAddend, cameraVerticalAddend);
 

@@ -84,7 +84,7 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
     if (stickTo == 0) {
         return 0;
     }
-    if (vanilla1121_objectType(stickTo) != OBJECT_TYPE_Player && vanilla1121_objectType(stickTo) != OBJECT_TYPE_Unit) {
+    if (vanilla1121_isUnit(stickTo) == false) {
         return 0;
     }
 
@@ -246,7 +246,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     if (stickTo == 0) {
         return 0;
     }
-    if (vanilla1121_objectType(stickTo) != OBJECT_TYPE_Player && vanilla1121_objectType(stickTo) != OBJECT_TYPE_Unit) {
+    if (vanilla1121_isUnit(stickTo) == false) {
         return 0;
     }
 
