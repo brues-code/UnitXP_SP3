@@ -99,15 +99,11 @@ int unitBehind(uint32_t unitMe, uint32_t unitMob) {
     C3Vector posMe = vanilla1121_unitPosition(unitMe);
     C3Vector posMob = vanilla1121_unitPosition(unitMob);
 
-    float facing = vanilla1121_unitFacing(unitMob);
-
-    C3Vector vecLeft = {};
-    vecLeft.x = -std::sin(facing);
-    vecLeft.y = std::cos(facing);
-
+    // The way the mob faces, as the client's UnitFacingToVector 0x483430 makes it
+    const float facing = vanilla1121_unitFacing(unitMob);
     C3Vector vecForward = {};
-    vecForward.x = vecLeft.x * std::cos(static_cast<float>(-M_PI_2)) - vecLeft.y * std::sin(static_cast<float>(-M_PI_2));
-    vecForward.y = vecLeft.x * std::sin(static_cast<float>(-M_PI_2)) + vecLeft.y * std::cos(static_cast<float>(-M_PI_2));
+    vecForward.x = std::cos(facing);
+    vecForward.y = std::sin(facing);
 
     // As https://github.com/allfoxwy/UnitXP_SP3/issues/16
     // It seems during melee combat, server won't update NPC facing value unless certain event happens (movement/certain spells)
@@ -130,8 +126,8 @@ int unitBehind(uint32_t unitMe, uint32_t unitMob) {
     vecCheck.x = posMe.x - posMob.x;
     vecCheck.y = posMe.y - posMob.y;
 
+    // 4π when the two stand on one spot
     float angle = angleBetweenVectors(vecForward, vecCheck);
-
     if (angle > 2 * M_PI) {
         return -1;
     }
@@ -144,7 +140,7 @@ int unitBehind(uint32_t unitMe, uint32_t unitMob) {
     }
 }
 
-// return 0 for "not in sight"; 1 for "in sight"; -1 for error
+// return 0 for "not behind"; 1 for "behind"; -1 for error
 int UnitXP_behind(const string unit0, const string unit1) {
     return unitBehind(vanilla1121_unitObject(vanilla1121_unitGUID(unit0)), vanilla1121_unitObject(vanilla1121_unitGUID(unit1)));
 }
