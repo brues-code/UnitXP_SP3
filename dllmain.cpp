@@ -30,6 +30,7 @@
 #include "FPScap.h"
 #include "weather.h"
 #include "sceneBegin_sceneEnd.h"
+#include "settings.h"
 
 using namespace std;
 
@@ -37,32 +38,46 @@ using namespace std;
 // Script::UnitXP 0x517350, the client's Lua UnitXP(), which UnitXP_SP3 extends with its commands
 static LUA_CFUNCTION p_original_UnitXP = NULL;
 
-// The commands that switch a setting: "enable" turns it on and "disable" off; each answers the setting
-static const unordered_map<string, bool*> switches = {
-    { "modernNameplateDistance", &modernNameplateDistance },
-    { "hideCritterNameplate", &hideCritterNameplate },
-    { "prioritizeTargetNameplate", &prioritizeTargetNameplate },
-    { "prioritizeMarkedNameplate", &prioritizeMarkedNameplate },
-    { "nameplateCombatFilter", &nameplateCombatFilter },
-    { "showInCombatNameplatesNearPlayer", &showInCombatNameplatesNearPlayer },
-    { "cameraFollowTarget", &cameraFollowTarget },
-    { "cameraOrganicSmooth", &cameraOrganicSmooth },
-    { "cameraPinHeight", &cameraPinHeight },
-    { "hideEXPtext", &scene_hideEXPtext },
+// The commands below change a setting through its CVar (settings.h), which saves it, and answer the setting
+
+// The commands that switch a setting: "enable" turns it on and "disable" off
+struct Switch {
+    const char* setting;
+    const bool* value;
+};
+static const unordered_map<string, Switch> switches = {
+    { "modernNameplateDistance", { "UXP_ModernNameplateDistance", &modernNameplateDistance } },
+    { "hideCritterNameplate", { "UXP_HideCritterNameplate", &hideCritterNameplate } },
+    { "prioritizeTargetNameplate", { "UXP_PrioritizeTargetNameplate", &prioritizeTargetNameplate } },
+    { "prioritizeMarkedNameplate", { "UXP_PrioritizeMarkedNameplate", &prioritizeMarkedNameplate } },
+    { "nameplateCombatFilter", { "UXP_NameplateCombatFilter", &nameplateCombatFilter } },
+    { "showInCombatNameplatesNearPlayer", { "UXP_ShowInCombatNameplatesNearPlayer", &showInCombatNameplatesNearPlayer } },
+    { "cameraFollowTarget", { "UXP_CameraFollowTarget", &cameraFollowTarget } },
+    { "cameraOrganicSmooth", { "UXP_CameraOrganicSmooth", &cameraOrganicSmooth } },
+    { "cameraPinHeight", { "UXP_CameraPinHeight", &cameraPinHeight } },
+    { "hideEXPtext", { "UXP_HideEXPText", &scene_hideEXPtext } },
 };
 
-// The camera commands: "set" with a number stores it, clamped to the range; each answers the setting
+// The camera commands: "set" with a number stores it, clamped to the range
 struct CameraSetting {
-    float* value;
-    float min;
-    float max;
+    const char* setting;
+    const float* value;
+    double min;
+    double max;
 };
 static const unordered_map<string, CameraSetting> cameraSettings = {
-    { "cameraHeight", { &cameraVerticalAddend, 0.0f, 4.0f } },
-    { "cameraVerticalDisplacement", { &cameraVerticalAddend, -1.0f, 4.0f } },
-    { "cameraHorizontalDisplacement", { &cameraHorizontalAddend, -4.0f, 4.0f } },
-    { "cameraPitch", { &cameraPitchAddend, 0.0f, 0.3f } },
+    { "cameraHeight", { "UXP_CameraVerticalDisplacement", &cameraVerticalAddend, 0.0, 4.0 } },
+    { "cameraVerticalDisplacement", { "UXP_CameraVerticalDisplacement", &cameraVerticalAddend, -1.0, 4.0 } },
+    { "cameraHorizontalDisplacement", { "UXP_CameraHorizontalDisplacement", &cameraHorizontalAddend, -4.0, 4.0 } },
+    { "cameraPitch", { "UXP_CameraPitch", &cameraPitchAddend, 0.0, 0.3 } },
 };
+
+// A number as a setting's text
+static string numberText(double n) {
+    char text[32] = {};
+    snprintf(text, sizeof text, "%g", n);
+    return text;
+}
 
 // A Lua colour component, 0.0 to 1.0, as a byte; 255 out of range
 static uint8_t colorByte(void* L, int index) {
@@ -77,21 +92,18 @@ static int __fastcall detoured_UnitXP(void* L) {
         auto sw = switches.find(cmd);
         if (sw != switches.end()) {
             string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                *sw->second = true;
+            if (subcmd == "enable" || subcmd == "disable") {
+                settings_set(sw->second.setting, subcmd == "enable" ? "1" : "0");
             }
-            else if (subcmd == "disable") {
-                *sw->second = false;
-            }
-            lua_pushboolean(L, *sw->second);
+            lua_pushboolean(L, *sw->second.value);
             return 1;
         }
 
         auto camera = cameraSettings.find(cmd);
         if (camera != cameraSettings.end()) {
             if (string{ lua_tostring(L, 2) } == "set" && lua_isnumber(L, 3)) {
-                float value = static_cast<float>(lua_tonumber(L, 3));
-                *camera->second.value = value < camera->second.min ? camera->second.min : value > camera->second.max ? camera->second.max : value;
+                const double value = lua_tonumber(L, 3);
+                settings_set(camera->second.setting, numberText(value < camera->second.min ? camera->second.min : value > camera->second.max ? camera->second.max : value));
             }
             lua_pushnumber(L, *camera->second.value);
             return 1;
@@ -233,31 +245,25 @@ static int __fastcall detoured_UnitXP(void* L) {
             }
             if (subcmd == "rangeCone") {
                 if (lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                    double n = lua_tonumber(L, 3);
-                    if (n > 1.99 && n < FLT_MAX) {
-                        targetingRangeCone = static_cast<float>(n);
-                    }
+                    settings_set("UXP_TargetRangeCone", numberText(lua_tonumber(L, 3)));
                 }
                 lua_pushnumber(L, targetingRangeCone);
                 return 1;
             }
             if (subcmd == "farRange") {
                 if (lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                    double n = lua_tonumber(L, 3);
-                    if (n > 25.0 && n < 61.0) {
-                        targetingFarRange = static_cast<float>(n);
-                    }
+                    settings_set("UXP_TargetFarRange", numberText(lua_tonumber(L, 3)));
                 }
                 lua_pushnumber(L, targetingFarRange);
                 return 1;
             }
             if (subcmd == "disableInCombatFilter") {
-                targetingInCombatFilter = false;
+                settings_set("UXP_TargetInCombatFilter", "0");
                 lua_pushboolean(L, targetingInCombatFilter);
                 return 1;
             }
             if (subcmd == "enableInCombatFilter") {
-                targetingInCombatFilter = true;
+                settings_set("UXP_TargetInCombatFilter", "1");
                 lua_pushboolean(L, targetingInCombatFilter);
                 return 1;
             }
@@ -308,16 +314,14 @@ static int __fastcall detoured_UnitXP(void* L) {
         }
         else if (cmd == "FPScap") {
             if (lua_isnumber(L, 2)) {
-                double v = lua_tonumber(L, 2);
-                fpsCapForeground = v < 1 ? 0 : v > 500 ? 500 : static_cast<int>(v);
+                settings_set("UXP_FPSCap", numberText(lua_tonumber(L, 2)));
             }
             lua_pushnumber(L, fpsCapForeground);
             return 1;
         }
         else if (cmd == "backgroundFPScap") {
             if (lua_isnumber(L, 2)) {
-                double v = lua_tonumber(L, 2);
-                fpsCapBackground = v < 1 ? 0 : v > 500 ? 500 : static_cast<int>(v);
+                settings_set("UXP_BackgroundFPSCap", numberText(lua_tonumber(L, 2)));
             }
             lua_pushnumber(L, fpsCapBackground);
             return 1;
@@ -343,18 +347,20 @@ static int __fastcall detoured_UnitXP(void* L) {
             // through or turn it away. Each returns whether rain, snow and sandstorm are let through.
             string subcmd{ lua_tostring(L, 2) };
             if (subcmd == "enable" || subcmd == "disable") {
-                weather_noRain = weather_noSnow = weather_noSandstorm = subcmd == "enable";
+                const char* clear = subcmd == "enable" ? "1" : "0";
+                settings_set("UXP_WeatherNoRain", clear);
+                settings_set("UXP_WeatherNoSnow", clear);
+                settings_set("UXP_WeatherNoSandstorm", clear);
             }
             else if (subcmd == "enableRain" || subcmd == "disableRain") {
-                weather_noRain = subcmd == "disableRain";
+                settings_set("UXP_WeatherNoRain", subcmd == "disableRain" ? "1" : "0");
             }
             else if (subcmd == "enableSnow" || subcmd == "disableSnow") {
-                weather_noSnow = subcmd == "disableSnow";
+                settings_set("UXP_WeatherNoSnow", subcmd == "disableSnow" ? "1" : "0");
             }
             else if (subcmd == "enableSandstorm" || subcmd == "disableSandstorm") {
-                weather_noSandstorm = subcmd == "disableSandstorm";
+                settings_set("UXP_WeatherNoSandstorm", subcmd == "disableSandstorm" ? "1" : "0");
             }
-            weather_refresh();
             lua_pushboolean(L, !weather_noRain);
             lua_pushboolean(L, !weather_noSnow);
             lua_pushboolean(L, !weather_noSandstorm);
@@ -363,89 +369,60 @@ static int __fastcall detoured_UnitXP(void* L) {
         else if (cmd == "combatTextSP3") {
             string subcmd{ lua_tostring(L, 2) };
             if (subcmd == "enable") {
-                scene_useXP3combatText = true;
+                settings_set("UXP_CombatText", "1");
                 lua_pushboolean(L, scene_useXP3combatText);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             if (subcmd == "disable") {
-                scene_useXP3combatText = false;
+                settings_set("UXP_CombatText", "0");
                 lua_pushboolean(L, scene_useXP3combatText);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             if (subcmd == "setFontSize" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                double fontSize = lua_tonumber(L, 3);
-                if (fontSize < 10.0) {
-                    fontSize = 10.0;
-                }
-                if (fontSize > 100.0) {
-                    fontSize = 100.0;
-                }
-                scene_fontSize = static_cast<int>(fontSize);
-                scene_needReloadFont = true;
-
+                settings_set("UXP_CombatTextFontSize", numberText(lua_tonumber(L, 3)));
                 lua_pushnumber(L, scene_fontSize);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             if (subcmd == "setNameplateHeight" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                double height = lua_tonumber(L, 3);
-                if (height <= 0.0) {
-                    height = 0.0;
-                }
-                if (height >= 256.0) {
-                    height = 256.0;
-                }
-                worldText::nameplateHeight = height;
+                settings_set("UXP_CombatTextHeight", numberText(lua_tonumber(L, 3)));
                 lua_pushnumber(L, worldText::nameplateHeight);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             if (subcmd == "setFontName" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
-                std::string userFontName = lua_tostring(L, 3);
-                scene_userSelectedFontName = userFontName;
-                scene_needReloadFont = true;
-
+                settings_set("UXP_CombatTextFont", lua_tostring(L, 3));
                 lua_pushstring(L, scene_userSelectedFontName);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             // Crits pop like the stock client's ("wow") or fade in and shake ("classic")
             if (subcmd == "setCritStyle" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
-                const bool wow = lua_tostring(L, 3) == "wow";
-                if (wow != worldText::wowStyleCrit) {
-                    worldText::wowStyleCrit = wow;
-                    scene_needReloadFont = true;
-                }
+                settings_set("UXP_WowStyleCrit", lua_tostring(L, 3) == "wow" ? "1" : "0");
                 lua_pushstring(L, worldText::wowStyleCrit ? "wow" : "classic");
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             // How big a wow-style crit grows, in percent of the big font's size, 100 to 500
             if (subcmd == "setCritPeakScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                const double percent = std::fmax(100.0, std::fmin(500.0, lua_tonumber(L, 3)));
-                worldText::critPeakScale = percent / 100.0;
-                lua_pushnumber(L, percent);
+                settings_set("UXP_CritPeakScale", numberText(lua_tonumber(L, 3)));
+                lua_pushnumber(L, worldText::critPeakScale * 100.0);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             // The size a wow-style crit settles at, in percent of the big font's size, 50 to 300
             if (subcmd == "setCritEndScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                const double percent = std::fmax(50.0, std::fmin(300.0, lua_tonumber(L, 3)));
-                if (std::fabs(worldText::critEndScale - percent / 100.0) > 0.0001) {
-                    worldText::critEndScale = percent / 100.0;
-                    scene_needReloadFont = true;
-                }
-                lua_pushnumber(L, percent);
+                settings_set("UXP_CritEndScale", numberText(lua_tonumber(L, 3)));
+                lua_pushnumber(L, worldText::critEndScale * 100.0);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
             // How long a wow-style crit takes to grow, in milliseconds, 10 to 1000
             if (subcmd == "setCritPopUpTime" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                const double ms = std::fmax(10.0, std::fmin(1000.0, lua_tonumber(L, 3)));
-                worldText::critPopUpTime = ms / 1000.0;
-                lua_pushnumber(L, ms);
+                settings_set("UXP_CritPopUpTime", numberText(lua_tonumber(L, 3)));
+                lua_pushnumber(L, worldText::critPopUpTime * 1000.0);
                 lua_pushboolean(L, scene_isEnabled);
                 return 2;
             }
@@ -460,14 +437,7 @@ static int __fastcall detoured_UnitXP(void* L) {
         else if (cmd == "behindThreshold") {
             string subcmd{ lua_tostring(L,2) };
             if (subcmd == "set" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                double n = lua_tonumber(L, 3);
-                if (n < 0) {
-                    n = 0;
-                }
-                if (n > M_PI) {
-                    n = M_PI;
-                }
-                behind_threshold = static_cast<float>(n);
+                settings_set("UXP_BehindThreshold", numberText(lua_tonumber(L, 3)));
             }
             lua_pushnumber(L, behind_threshold);
             return 1;
@@ -487,13 +457,7 @@ static int __fastcall detoured_UnitXP(void* L) {
             return 1;
         } 
         else if (cmd == "screenshot") {
-            string subcmd{ lua_tostring(L,2) };
-            if (subcmd == "perfect") {
-                screenshot_filetype = SCREENSHOT_FILETYPE::png;
-            }
-            else {
-                screenshot_filetype = SCREENSHOT_FILETYPE::jpg;
-            }
+            settings_set("UXP_PerfectScreenshot", lua_tostring(L, 2) == "perfect" ? "1" : "0");
             lua_pushnumber(L, screenshot_filetype);
             return 1;
         }

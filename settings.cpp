@@ -42,14 +42,16 @@ namespace {
         *flag = std::atoi(value) != 0;
     }
 
+    // The client calls a callback on every set, the same value too; the fonts are made again only for a change
     void applyFontSize(const char* value) {
-        scene_fontSize = static_cast<int>(clamped(value, 10.0, 100.0));
-        scene_needReloadFont = true;
+        const int size = static_cast<int>(clamped(value, 10.0, 100.0));
+        scene_needReloadFont |= size != scene_fontSize;
+        scene_fontSize = size;
     }
 
     void applyFontName(const char* value) {
+        scene_needReloadFont |= scene_userSelectedFontName != value;
         scene_userSelectedFontName = value;
-        scene_needReloadFont = true;
     }
 
     void applyNameplateHeight(const char* value) {
@@ -57,8 +59,9 @@ namespace {
     }
 
     void applyWowStyleCrit(const char* value) {
-        worldText::wowStyleCrit = std::atoi(value) != 0;
-        scene_needReloadFont = true;
+        const bool wow = std::atoi(value) != 0;
+        scene_needReloadFont |= wow != worldText::wowStyleCrit;
+        worldText::wowStyleCrit = wow;
     }
 
     void applyCritPeakScale(const char* value) {
@@ -66,8 +69,9 @@ namespace {
     }
 
     void applyCritEndScale(const char* value) {
-        worldText::critEndScale = clamped(value, 50.0, 300.0) / 100.0;
-        scene_needReloadFont = true;
+        const double scale = clamped(value, 50.0, 300.0) / 100.0;
+        scene_needReloadFont |= scale != worldText::critEndScale;
+        worldText::critEndScale = scale;
     }
 
     void applyCritPopUpTime(const char* value) {
