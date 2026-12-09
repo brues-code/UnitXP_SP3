@@ -201,9 +201,7 @@ bool targetWorldBoss(float distanceLimit) {
             };
         sort(mobs.begin(), mobs.end(), compareFunction);
 
-        // TODO: Maybe we could find last target without lagging
-        //static uint64_t lastTarget = 0;
-        uint64_t lastTarget = vanilla1121_unitTargetGUID(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
+        uint64_t lastTarget = vanilla1121_unitGUID("target");
 
         bool lastTargetIsBoss = false;
         for (auto const& m : mobs) {
@@ -344,9 +342,7 @@ bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
 
     void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
 
-    // TODO: Maybe we could find last target without lagging
-    //static uint64_t lastTarget = 0;
-    uint64_t lastTarget = vanilla1121_unitTargetGUID(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
+    uint64_t lastTarget = vanilla1121_unitGUID("target");
 
     if (lastTarget == 0) {
         return targetNearestEnemy(targetingFarRange);
@@ -428,9 +424,7 @@ bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, strin
 
     void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
 
-    // TODO: Maybe we could find last target without lagging
-    //static uint64_t lastTarget = 0;
-    uint64_t lastTarget = vanilla1121_unitTargetGUID(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
+    uint64_t lastTarget = vanilla1121_unitGUID("target");
 
     while (i != 0 && (i & 1) == 0) {
         uint64_t currentObjectGUID = vanilla1121_unitGUID(i);
@@ -503,9 +497,7 @@ bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction) {
 
     void* player = reinterpret_cast<void*>(vanilla1121_getVisiableObject(vanilla1121_unitGUID(u8"player")));
 
-    // TODO: Maybe we could find last target without lagging
-    //static uint64_t lastTarget = 0;
-    uint64_t lastTarget = vanilla1121_unitTargetGUID(vanilla1121_getVisiableObject(vanilla1121_unitGUID("player")));
+    uint64_t lastTarget = vanilla1121_unitGUID("target");
 
     if (lastTarget == 0) {
         return targetNearestEnemy(targetingFarRange);
