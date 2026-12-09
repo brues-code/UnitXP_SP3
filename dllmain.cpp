@@ -33,7 +33,6 @@
 
 using namespace std;
 
-HMODULE moduleSelf = 0;
 
 // Script::UnitXP 0x517350, the client's Lua UnitXP(), which UnitXP_SP3 extends with its commands
 static LUA_CFUNCTION p_original_UnitXP = NULL;
@@ -497,8 +496,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
             MessageBoxW(NULL, L"Failed to initialize MinHook library.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
             return FALSE;
         }
-
-        moduleSelf = hModule;
 
         perfReset();
         editCamera_init();

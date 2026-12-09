@@ -30,7 +30,9 @@
 #include "embedded_addon.h"
 #include "hooks.h"
 
-extern HMODULE moduleSelf;
+// The linker's base of this DLL's image, which is its HMODULE
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+static const HMODULE self = reinterpret_cast<HMODULE>(&__ImageBase);
 
 // SFile::Load 0x648620: reads a whole file into a new Storm buffer with extra zeroed bytes after it,
 // which the caller frees with SMemFree; 1 on success
@@ -107,12 +109,12 @@ static Bytes findFile(const char* relativePath) {
         if (samePath(relativePath, EmbeddedAddon::kFiles[i]) == false) {
             continue;
         }
-        HRSRC info = FindResourceA(moduleSelf, MAKEINTRESOURCEA(EmbeddedAddon::kResourceId + i), RT_RCDATA);
-        HGLOBAL handle = info ? LoadResource(moduleSelf, info) : NULL;
+        HRSRC info = FindResourceA(self, MAKEINTRESOURCEA(EmbeddedAddon::kResourceId + i), RT_RCDATA);
+        HGLOBAL handle = info ? LoadResource(self, info) : NULL;
         if (handle == NULL) {
             return { NULL, 0 };
         }
-        return { LockResource(handle), SizeofResource(moduleSelf, info) };
+        return { LockResource(handle), SizeofResource(self, info) };
     }
     return { NULL, 0 };
 }
