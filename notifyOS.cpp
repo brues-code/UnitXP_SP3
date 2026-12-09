@@ -9,7 +9,6 @@ using namespace std;
 #include "processthreadsapi.h"
 #include "mmsystem.h"
 
-#include "utf8_to_utf16.h"
 #include "Vanilla1121_functions.h"
 #include "notifyOS.h"
 
@@ -28,22 +27,22 @@ void flashTaskbarIcon() {
     FlashWindowEx(&param);
 }
 
-// Play a system sound
+// Plays one of Windows' sound aliases, by name, while the game is in the background
 bool playSystemSound(const string soundName) {
     if (vanilla1121_gameInForeground() == true) {
         return false;
     }
 
-    if (soundName == u8"SystemAsterisk"
-        || soundName == u8"SystemDefault"
-        || soundName == u8"SystemExclamation"
-        || soundName == u8"SystemExit"
-        || soundName == u8"SystemHand"
-        || soundName == u8"SystemQuestion"
-        || soundName == u8"SystemStart"
-        || soundName == u8"SystemWelcome") {
+    if (soundName == "SystemAsterisk"
+        || soundName == "SystemDefault"
+        || soundName == "SystemExclamation"
+        || soundName == "SystemExit"
+        || soundName == "SystemHand"
+        || soundName == "SystemQuestion"
+        || soundName == "SystemStart"
+        || soundName == "SystemWelcome") {
 
-        return PlaySoundW(utf8_to_utf16(soundName).data(), NULL, SND_ALIAS | SND_ASYNC | SND_SENTRY);
+        return PlaySoundA(soundName.c_str(), NULL, SND_ALIAS | SND_ASYNC);
     }
     return false;
 }
