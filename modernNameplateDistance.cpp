@@ -135,26 +135,8 @@ static void refreshMarkStatus() {
 }
 
 static void __fastcall detoured_renderCallback(void* self, void* edx) {
-    if (self && modernNameplateDistance) {
-        if (prioritizeMarkedNameplate) {
-            refreshMarkStatus();
-        }
-
-        // Linked list saving all nameplates
-        uint32_t nameplate_item = *reinterpret_cast<uint32_t*>(0xc4d92c);
-
-        while (nameplate_item != 0 && (nameplate_item & 1) == 0) {
-            // Save Next address, because we might delete current node
-            uint32_t next_item = *reinterpret_cast<uint32_t*>(nameplate_item + 0x4e0);
-            uint64_t guidUnderNameplate = *reinterpret_cast<uint64_t*>(nameplate_item + 0x4e8);
-
-            uint32_t unitUnderNameplate = vanilla1121_unitObject(guidUnderNameplate);
-            if (unitUnderNameplate != 0 && shouldHaveNameplate(reinterpret_cast<void*>(unitUnderNameplate)) == 0) {
-                p_releaseNamePlate(unitUnderNameplate);
-            }
-
-            nameplate_item = next_item;
-        }
+    if (self && modernNameplateDistance && prioritizeMarkedNameplate) {
+        refreshMarkStatus();
     }
 
     PerfScope perf(PERF_RENDER_WORLD);
@@ -162,8 +144,12 @@ static void __fastcall detoured_renderCallback(void* self, void* edx) {
 }
 
 
+// CGUnit_C::UpdateNamePlateVisibility 0x60f600, its only caller, runs for each unit every frame and binds a plate
+// here once the client's own tests pass (alive, on screen, within 20 yards, its side switched on), else releases
+// it. A unit UnitXP turns away is released the same way, so a plate it already had goes too.
 static void __fastcall detoured_updateNamePlate(void* self, void* edx, void* unknown1, void* unknown2) {
     if (modernNameplateDistance && vanilla1121_isUnit(reinterpret_cast<uint32_t>(self)) && shouldHaveNameplate(self) == 0) {
+        p_releaseNamePlate(reinterpret_cast<uint32_t>(self));
         return;
     }
     p_original_updateNamePlate(self, edx, unknown1, unknown2);
