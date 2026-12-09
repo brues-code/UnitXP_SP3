@@ -21,7 +21,6 @@ static ID3DXFont* scene_selectedBIG = NULL;
 static ID3DXFont* scene_selectedSmall = NULL;
 static ID3DXFont* scene_selectedHUGE = NULL;
 static ID3DXSprite* scene_sprite = NULL;
-static bool scene_attemptFontsReset = false;
 static std::list<worldText::Floating> floatingTexts{};
 static std::unordered_map<uint64_t, worldText::CritsGroup> critsGroups{};
 static std::list<worldText::Floating> smallFloatingTexts{};
@@ -43,6 +42,23 @@ static int scene_delayDetouredSceneEnd = 2;
 static bool scene_isPresenting = false;
 
 LPDIRECT3DDEVICE9 scene_lastDXdevice = NULL;
+// Every font, for the device loss and reset calls and the unload
+static ID3DXFont** const scene_fonts[] = { &scene_fallback, &scene_fallbackBIG, &scene_fallbackSmall, &scene_fallbackHUGE, &scene_selected, &scene_selectedBIG, &scene_selectedSmall, &scene_selectedHUGE };
+
+static bool scene_fontsLoaded() {
+    for (ID3DXFont** font : scene_fonts) {
+        if (*font == NULL) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// True when the device, the sprite and every font are there to draw with
+static bool scene_ready() {
+    return scene_lastDXdevice != NULL && scene_sprite != NULL && scene_fontsLoaded();
+}
+
 bool scene_needReloadFont = false;
 bool scene_fontsOnLost = false;
 bool scene_needRebuildSprite = false;
@@ -155,74 +171,19 @@ bool scene_rebuildSprite() {
 }
 
 static void scene_fontsOnLostDevice() {
-    if (scene_fallback != NULL) {
-        scene_fallback->OnLostDevice();
-    }
-    if (scene_fallbackBIG != NULL) {
-        scene_fallbackBIG->OnLostDevice();
-    }
-    if (scene_fallbackSmall != NULL) {
-        scene_fallbackSmall->OnLostDevice();
-    }
-    if (scene_fallbackHUGE != NULL) {
-        scene_fallbackHUGE->OnLostDevice();
-    }
-    if (scene_selected != NULL) {
-        scene_selected->OnLostDevice();
-    }
-    if (scene_selectedBIG != NULL) {
-        scene_selectedBIG->OnLostDevice();
-    }
-    if (scene_selectedSmall != NULL) {
-        scene_selectedSmall->OnLostDevice();
-    }
-    if (scene_selectedHUGE != NULL) {
-        scene_selectedHUGE->OnLostDevice();
+    for (ID3DXFont** font : scene_fonts) {
+        if (*font != NULL) {
+            (*font)->OnLostDevice();
+        }
     }
     scene_fontsOnLost = true;
 }
 
 static bool scene_fontsOnResetDevice() {
-
     scene_delayDetouredSceneEnd = 2;
 
-    if (scene_fallback != NULL) {
-        if (false == SUCCEEDED(scene_fallback->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_fallbackBIG != NULL) {
-        if (false == SUCCEEDED(scene_fallbackBIG->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_fallbackSmall != NULL) {
-        if (false == SUCCEEDED(scene_fallbackSmall->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_fallbackHUGE != NULL) {
-        if (false == SUCCEEDED(scene_fallbackHUGE->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selected != NULL) {
-        if (false == SUCCEEDED(scene_selected->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selectedBIG != NULL) {
-        if (false == SUCCEEDED(scene_selectedBIG->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selectedSmall != NULL) {
-        if (false == SUCCEEDED(scene_selectedSmall->OnResetDevice())) {
-            return false;
-        }
-    }
-    if (scene_selectedHUGE != NULL) {
-        if (false == SUCCEEDED(scene_selectedHUGE->OnResetDevice())) {
+    for (ID3DXFont** font : scene_fonts) {
+        if (*font != NULL && false == SUCCEEDED((*font)->OnResetDevice())) {
             return false;
         }
     }
@@ -231,37 +192,11 @@ static bool scene_fontsOnResetDevice() {
 }
 
 void scene_unloadFonts() {
-    if (scene_fallback != NULL) {
-        scene_fallback->Release();
-        scene_fallback = NULL;
-    }
-    if (scene_fallbackBIG != NULL) {
-        scene_fallbackBIG->Release();
-        scene_fallbackBIG = NULL;
-    }
-    if (scene_fallbackSmall != NULL) {
-        scene_fallbackSmall->Release();
-        scene_fallbackSmall = NULL;
-    }
-    if (scene_fallbackHUGE != NULL) {
-        scene_fallbackHUGE->Release();
-        scene_fallbackHUGE = NULL;
-    }
-    if (scene_selected != NULL) {
-        scene_selected->Release();
-        scene_selected = NULL;
-    }
-    if (scene_selectedBIG != NULL) {
-        scene_selectedBIG->Release();
-        scene_selectedBIG = NULL;
-    }
-    if (scene_selectedSmall != NULL) {
-        scene_selectedSmall->Release();
-        scene_selectedSmall = NULL;
-    }
-    if (scene_selectedHUGE != NULL) {
-        scene_selectedHUGE->Release();
-        scene_selectedHUGE = NULL;
+    for (ID3DXFont** font : scene_fonts) {
+        if (*font != NULL) {
+            (*font)->Release();
+            *font = NULL;
+        }
     }
 }
 
@@ -280,6 +215,11 @@ void scene_end() {
     scene_isEnabled = false;
 }
 
+// Creates a font of a face; false when D3DX cannot
+static bool scene_createFont(int height, UINT weight, const std::string& face, ID3DXFont** font) {
+    return SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, height, 0, weight, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(face).c_str(), font));
+}
+
 bool scene_reloadFont() {
     if (scene_isEnabled == false) {
         return false;
@@ -290,7 +230,7 @@ bool scene_reloadFont() {
 
     {
         if (scene_fallback == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallback))) {
+            if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_fallbackFontName, &scene_fallback)) {
                 scene_fallback = NULL;
                 scene_isEnabled = false;
                 scene_disableReason = u8"Failed to load the fallback font. This is usually due to an imcomplete installation of the Windows operating system.";
@@ -306,7 +246,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_fallbackBIG == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_BOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackBIG))) {
+            if (false == scene_createFont(scene_fontSize + 15, FW_BOLD, scene_fallbackFontName, &scene_fallbackBIG)) {
                 scene_fallbackBIG = NULL;
                 return false;
             }
@@ -314,7 +254,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_fallbackSmall == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize - 4, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackSmall))) {
+            if (false == scene_createFont(scene_fontSize - 4, FW_SEMIBOLD, scene_fallbackFontName, &scene_fallbackSmall)) {
                 scene_fallbackSmall = NULL;
                 return false;
             }
@@ -322,7 +262,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_fallbackHUGE == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_HEAVY, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_fallbackFontName).c_str(), &scene_fallbackHUGE))) {
+            if (false == scene_createFont(scene_fontSize + 15, FW_HEAVY, scene_fallbackFontName, &scene_fallbackHUGE)) {
                 scene_fallbackHUGE = NULL;
                 return false;
             }
@@ -332,9 +272,9 @@ bool scene_reloadFont() {
 
     {
         if (scene_selected == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selected))) {
+            if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selected)) {
                 scene_userSelectedFontName = scene_fallbackFontName;
-                if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selected))) {
+                if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selected)) {
                     scene_selected = NULL;
                     return false;
                 }
@@ -343,7 +283,7 @@ bool scene_reloadFont() {
                 scene_selected->Release();
                 scene_selected = NULL;
                 scene_userSelectedFontName = scene_fallbackFontName;
-                if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selected))) {
+                if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selected)) {
                     scene_selected = NULL;
                     return false;
                 }
@@ -353,7 +293,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_selectedBIG == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_BOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedBIG))) {
+            if (false == scene_createFont(scene_fontSize + 15, FW_BOLD, scene_userSelectedFontName, &scene_selectedBIG)) {
                 scene_selectedBIG = NULL;
                 return false;
             }
@@ -361,7 +301,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_selectedSmall == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize - 4, 0, FW_SEMIBOLD, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedSmall))) {
+            if (false == scene_createFont(scene_fontSize - 4, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selectedSmall)) {
                 scene_selectedSmall = NULL;
                 return false;
             }
@@ -369,7 +309,7 @@ bool scene_reloadFont() {
         }
 
         if (scene_selectedHUGE == NULL) {
-            if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, scene_fontSize + 15, 0, FW_HEAVY, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(scene_userSelectedFontName).c_str(), &scene_selectedHUGE))) {
+            if (false == scene_createFont(scene_fontSize + 15, FW_HEAVY, scene_userSelectedFontName, &scene_selectedHUGE)) {
                 scene_selectedHUGE = NULL;
                 return false;
             }
@@ -528,8 +468,7 @@ static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
             return;
         }
 
-        if (scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackSmall == NULL || scene_fallbackHUGE == NULL
-            || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedSmall == NULL || scene_selectedHUGE == NULL) {
+        if (scene_fontsLoaded() == false) {
             scene_needReloadFont = true;
             p_original_sceneEnd(CGxDevice, edx);
             return;
@@ -713,8 +652,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         return;
     }
 
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
-        || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
+    if (scene_ready() == false) {
         p_original_createWorldText(self, edx, type, text, color, icon);
         return;
     }
@@ -801,8 +739,7 @@ void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, wo
     if (scene_isEnabled == false) {
         return;
     }
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
-        || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
+    if (scene_ready() == false) {
         return;
     }
 
@@ -824,8 +761,7 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
     if (scene_isEnabled == false) {
         return;
     }
-    if (scene_lastDXdevice == NULL || scene_sprite == NULL || scene_fallback == NULL || scene_fallbackBIG == NULL || scene_fallbackHUGE == NULL || scene_fallbackSmall == NULL
-        || scene_selected == NULL || scene_selectedBIG == NULL || scene_selectedHUGE == NULL || scene_selectedSmall == NULL) {
+    if (scene_ready() == false) {
         return;
     }
 
