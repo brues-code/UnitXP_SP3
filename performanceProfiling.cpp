@@ -51,14 +51,6 @@ void perfMarkEnd(int perfPoint) {
     perfSampleCount[perfPoint].QuadPart++;
 }
 
-void perfMarkLast(int perfPoint) {
-    if (perfPoint >= perfSlotsTotal) {
-        // Not enough perf slots
-        return;
-    }
-    QueryPerformanceCounter(&perfLast[perfPoint]);
-}
-
 void perfReset() {
     QueryPerformanceFrequency(&performanceCounterFrequency);
 
@@ -112,7 +104,6 @@ std::string perfSummary() {
     std::stringstream ss;
     ss << "UnitXP_SP3 built at " << static_cast<uint32_t>(coffTimeDateStamp()) << std::endl;
     ss << "TCP quick ACK: " << gameSocket_isQuickACK() << std::endl;
-    ss << "TCP fixed receiving window: " << gameSocket_hasBiggerWindow() << std::endl;
     ss << "IP smaller MTU: " << gameSocket_hasSmallerMTU() << std::endl;
     ss << debugFPScap() << std::endl;
     ss << scene_debugText() << std::endl;

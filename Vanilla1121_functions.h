@@ -8,11 +8,6 @@
 
 typedef int(__fastcall* LUA_CFUNCTION)(void* L);
 
-typedef struct {
-    const char* name;
-    LUA_CFUNCTION func;
-}lua_func_reg; // Struct paired with luaL_openlib
-
 typedef struct structC3Vector {
     float x = 0.0f;
     float y = 0.0f;
@@ -28,15 +23,6 @@ enum InGameObjectType {
     OBJECT_TYPE_GameObject,
     OBJECT_TYPE_DynamicObject,
     OBJECT_TYPE_Corpse
-};
-enum InGameReactions {
-    UNIT_REACTION_HATED,
-    UNIT_REACTION_HOSTILE,
-    UNIT_REACTION_UNFRIENDLY,
-    UNIT_REACTION_NEUTRAL,
-    UNIT_REACTION_AMIABLE,
-    UNIT_REACTION_FRIENDLY,
-    UNIT_REACTION_REVERED
 };
 enum InGameClassification {
     CLASSIFICATION_NORMAL,
@@ -124,13 +110,11 @@ extern const float cameraIntersectBlur;
 // pseudo-indices
 #define LUA_REGISTRYINDEX (-10000)
 #define LUA_GLOBALSINDEX (-10001)
-#define lua_upvalueindex(i) (LUA_GLOBALSINDEX-(i))
 
 // To get lua_State pointer
 void* GetContext(void);
 
 void lua_pushstring(void* L, std::string str);
-void luaL_openlib(void* L, std::string name_space, lua_func_reg function_list[], int upvalues);
 std::string lua_tostring(void* L, int index);
 double lua_tonumber(void* L, int index);
 int lua_toboolean(void* L, int index);
@@ -146,10 +130,7 @@ void lua_settop(void* L, int index);
 #define lua_pop(L,n) lua_settop(L, -(n)-1)
 void lua_pushvalue(void* L, int index);
 void lua_remove(void* L, int index);
-void lua_insert(void* L, int index);
-void lua_newtable(void* L);
 void lua_gettable(void* L, int index);
-void lua_settable(void* L, int index);
 int lua_next(void* L, int index);
 #define lua_getglobal(L, name) (lua_pushstring(L, name), lua_gettable(L, LUA_GLOBALSINDEX))
 int lua_pcall(void* L, int nArgs, int nResults, int errFunction);
@@ -163,8 +144,6 @@ uint64_t vanilla1121_unitGUID(uint32_t unit);
 bool CWorld_Intersect(const C3Vector* p1, const C3Vector* p2, C3Vector* intersectPoint, float* distance, uint32_t intersectFlag = 0x100111);
 // Target the unit with GUID
 void vanilla1121_target(uint64_t targetGUID);
-// Get in-game unit reaction, return -1 for error
-int vanilla1121_unitReaction(uint32_t unit);
 // -1 for error. This function is different from getReaction because enemy player could turn off PvP
 int vanilla1121_unitCanBeAttacked(uint32_t unit);
 // Return 1 for dead, 0 for alive, -1 for error
@@ -179,7 +158,6 @@ uint32_t vanilla1121_getVisiableObject(const uint64_t targetGUID);
 C3Vector vanilla1121_unitPosition(uint32_t unit);
 // This function only work for Unit and Player type objects, or game would crash
 float vanilla1121_unitFacing(uint32_t unit);
-uint32_t vanilla1121_unitMovementFlags(uint32_t unit);
 bool vanilla1121_unitIsMoving(uint32_t unit);
 // Return true for "in sight"; false for "not in sight";
 bool vanilla1121_unitInLineOfSight(uint32_t unit0, uint32_t unit1);
@@ -197,7 +175,6 @@ int vanilla1121_objectType(uint32_t targetObject);
 uint64_t vanilla1121_unitTargetGUID(uint32_t unit);
 // Get unit's creature type. Returns -1 when unit is 0 or return original function's result.
 int vanilla1121_unitCreatureType(uint32_t unit);
-uint32_t vanilla1121_unitMountDisplayID(uint32_t unit);
 bool vanilla1121_unitIsMounted(uint32_t unit);
 // Get active camera pointer
 uint32_t vanilla1121_getCamera();
@@ -207,12 +184,7 @@ C3Vector vanilla1121_getCameraPosition(uint32_t camera);
 float vanilla1121_getCameraFoV(uint32_t camera);
 // Get the GUID whom the camera is looking at
 uint64_t vanilla1121_getCameraLookingAtGUID(uint32_t camera);
-// This distance value could contain animation process, it could be not the final value.
-float vanilla1121_getCameraCurrentDistance(uint32_t camera);
-// This should be the final distance value after animation.
-float vanilla1121_getCameraDesiredDistance(uint32_t camera);
 float vanilla1121_getCameraNearClip(uint32_t camera);
-float vanilla1121_getCameraFarClip(uint32_t camera);
 // Width divide height
 float vanilla1121_getCameraAspectRatio(uint32_t camera);
 uint32_t vanilla1121_getCameraIntersectFlag();
@@ -230,19 +202,10 @@ int vanilla1121_getTargetMark(uint64_t targetGUID);
 float vanilla1121_unitBoundingRadius(uint32_t unit);
 // Return -1.0f for error.
 float vanilla1121_unitCombatReach(uint32_t unit);
-// Return -1.0f for error.
-float vanilla1121_unitScaleX(uint32_t unit);
-// Run a piece of Lua script
-void vanilla1121_runScript(std::string luaScript);
-// Get CMovement struct address from unit
-uint32_t vanilla1121_unitCMovement(uint32_t unit);
-// Seems to be a time value
-uint32_t vanilla1121_gameTick();
 // The collision box is not exactly same size as on-display.
 float vanilla1121_unitCollisionBoxHeight(uint32_t unit);
 float vectorLength(const C3Vector& vec);
 C3Vector vectorCrossProduct(const C3Vector& a, const C3Vector& b);
-float vectorDotProduct(const C3Vector& a, const C3Vector& b);
 C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b);
 void vectorNormalize(C3Vector& vec);
 // Return 4 * M_PI for error
@@ -252,15 +215,10 @@ bool vectorAlmostZero(const C3Vector& vec);
 HWND vanilla1121_gameWindow();
 RECT vanilla1121_gameClientRect();
 bool vanilla1121_gameInForeground();
-uint32_t vanilla1121_worldFrame();
 C3Vector vanilla1121_worldToScreen(C3Vector& world);
 uint32_t vanilla1121_gameLocale();
 // Return empty string for error
 std::string vanilla1121_getCVar(const std::string& name);
-// Return "error" for error, or same string as Lua IsInInstance()
-std::string vanilla1121_isInInstance();
-void vanilla1121_unitDisable(uint32_t unit);
-void vanilla1121_unitEnable(uint32_t unit);
 // Get the global GxDevice
 uint32_t vanilla1121_gxDevice();
 // Get DirectX 9 device from GxDevice
@@ -275,7 +233,3 @@ extern std::mt19937 rnd;
 // Check if RET address is in the game or another mod
 bool retAddressCheck(uintptr_t ret);
 extern const float fltTolerance;
-// Enable Lua garbage collection
-void vanilla1121_enableGC(void* L);
-// Disable Lua garbage collection
-void vanilla1121_disableGC(void* L);

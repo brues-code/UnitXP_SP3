@@ -12,11 +12,9 @@
 // Signatures/Prototypes
 typedef void(__fastcall* LUA_PUSHSTRING)(void* L, const char* s);
 typedef void(__fastcall* TARGET)(uint64_t* GUID);
-typedef int(__thiscall* UNITREACTION)(uint32_t self, uint32_t targetObj);
 typedef bool(__thiscall* CANATTACK)(uint32_t self, uint32_t targetObj);
 typedef int(__fastcall* GETCREATURETYPE)(uint32_t obj);
 typedef uint32_t(__fastcall* GETACTIVECAMERA)(void);
-typedef void(__fastcall* LUAL_OPENLIB)(void* L, const char* name_space, lua_func_reg func_list[], int upvalues);
 typedef void* (__fastcall* GETCONTEXT)(void);
 typedef void(__fastcall* LUA_PUSHNIL)(void* L);
 typedef void(__fastcall* LUA_PUSHBOOLEAN)(void* L, int boolean_value);
@@ -29,13 +27,10 @@ typedef int(__fastcall* LUA_TYPE)(void* L, int);
 typedef const char* (__fastcall* LUA_TYPENAME)(void*, int);
 typedef void(__fastcall* LUA_SETTOP)(void*, int);
 typedef int(__fastcall* LUA_TOBOOLEAN)(void*, int);
-typedef void(__fastcall* LUA_NEWTABLE)(void*);
 typedef void(__fastcall* LUA_GETTABLE)(void*, int);
-typedef void(__fastcall* LUA_SETTABLE)(void*, int);
 typedef int(__fastcall* LUA_NEXT)(void*, int);
 typedef void(__fastcall* LUA_PUSHVALUE)(void*, int);
 typedef void(__fastcall* LUA_REMOVE)(void*, int);
-typedef void(__fastcall* LUA_INSERT)(void*, int);
 
 
 // To get lua_State pointer
@@ -43,7 +38,6 @@ static auto p_GetContext = reinterpret_cast<GETCONTEXT>(0x7040D0);
 
 // LUA language
 static auto p_lua_pushstring = reinterpret_cast<LUA_PUSHSTRING>(0x006F3890);
-static auto p_luaL_openlib = reinterpret_cast<LUAL_OPENLIB>(0x006F4DC0);
 static auto p_lua_tostring = reinterpret_cast<LUA_TOSTRING>(0x006F3690);
 static auto p_lua_gettop = reinterpret_cast<LUA_CFUNCTION>(0x006F3070);
 static auto p_lua_pushnil = reinterpret_cast<LUA_PUSHNIL>(0x006F37F0);
@@ -56,19 +50,15 @@ static auto p_lua_type = reinterpret_cast<LUA_TYPE>(0x6F3400);
 static auto p_lua_typename = reinterpret_cast<LUA_TYPENAME>(0x6F3480);
 static auto p_lua_settop = reinterpret_cast<LUA_SETTOP>(0x6F3080);
 static auto p_lua_toboolean = reinterpret_cast<LUA_TOBOOLEAN>(0x6F3660);
-static auto p_lua_newtable = reinterpret_cast<LUA_NEWTABLE>(0x6F3C90);
-static auto p_lua_settable = reinterpret_cast<LUA_SETTABLE>(0x6F3E20);
 static auto p_lua_gettable = reinterpret_cast<LUA_GETTABLE>(0x6F3A40);
 static auto p_lua_next = reinterpret_cast<LUA_NEXT>(0x6F4450);
 static auto p_lua_pushvalue = reinterpret_cast<LUA_PUSHVALUE>(0x6F3350);
 static auto p_lua_remove = reinterpret_cast<LUA_REMOVE>(0x6F30D0);
-static auto p_lua_insert = reinterpret_cast<LUA_INSERT>(0x6F31A0);
 
 
 // WoW C function
 static auto p_UnitGUID = reinterpret_cast<UNITGUID>(0x00515970);
 static auto p_Target = reinterpret_cast<TARGET>(0x489a40);
-static auto p_UnitReaction = reinterpret_cast<UNITREACTION>(0x6061e0);
 static auto p_CanAttack = reinterpret_cast<CANATTACK>(0x606980);
 static auto p_getCreatureType = reinterpret_cast<GETCREATURETYPE>(0x605570);
 static auto p_getCamera = reinterpret_cast<GETACTIVECAMERA>(0x4818F0);
@@ -78,6 +68,39 @@ const float cameraIntersectBlur = 0.01f;
 std::mt19937 rnd(std::random_device{}());
 
 const float fltTolerance = 1e-5f;
+
+static uint32_t vanilla1121_unitCMovement(uint32_t unit) {
+    return *reinterpret_cast<uint32_t*>(unit + 0x118);
+}
+
+static uint32_t vanilla1121_worldFrame() {
+    return *reinterpret_cast<uint32_t*>(0xb4b2bc);
+}
+
+static float vectorDotProduct(const C3Vector& a, const C3Vector& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+static uint32_t vanilla1121_unitMountDisplayID(uint32_t unit) {
+    if (unit == 0) {
+        return 0;
+    }
+
+    // Unit descriptor (right after the Object descriptor).
+    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
+    // I guess it's a compiler decision to make up this 0x110 magic number.
+    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
+    if (attr == 0 || (attr & 1) != 0) {
+        // we don't have attribute info.
+        return 0;
+    }
+
+    return *reinterpret_cast<uint32_t*>(attr + 0x1fc);
+}
+
+static uint32_t vanilla1121_unitMovementFlags(uint32_t unit) {
+    return *reinterpret_cast<uint32_t*>(vanilla1121_unitCMovement(unit) + 0x40);
+}
 
 // To get lua_State pointer
 void* GetContext(void) {
@@ -91,10 +114,6 @@ void* GetContext(void) {
 // LUA language
 void lua_pushstring(void* L, std::string str) {
     p_lua_pushstring(L, str.data());
-    return;
-}
-void luaL_openlib(void* L, std::string name_space, lua_func_reg function_list[], int upvalues) {
-    p_luaL_openlib(L, name_space.data(), function_list, upvalues);
     return;
 }
 std::string lua_tostring(void* L, int index) {
@@ -192,27 +211,6 @@ bool CWorld_Intersect(const C3Vector* p1, const C3Vector* p2, C3Vector* intersec
     return result;
 }
 
-/*
-* This implementation is the same as 0x468380
-* However it's a O(n) linear search
-uint32_t vanilla1121_getVisiableObject(const uint64_t targetGUID) {
-    uint32_t objects = *reinterpret_cast<uint32_t*>(0xb41414);
-    uint32_t i = *reinterpret_cast<uint32_t*>(objects + 0xac);
-
-    while (i != 0 && (i & 1) == 0) {
-        uint64_t currentObjectGUID = *reinterpret_cast<uint64_t*>(i + 0x30);
-
-        if (currentObjectGUID == targetGUID) {
-            return i;
-        }
-
-        i = *reinterpret_cast<uint32_t*>(*reinterpret_cast<int32_t*>(objects + 0xa4) + i + 4);
-    }
-
-    return 0;
-}
-*/
-
 uint32_t vanilla1121_getVisiableObject(const uint64_t targetGUID) {
     // In 0x464870 the significant 4 bytes of GUID is a hash bucket index, then double checked the lower 4 bytes for sure.
     // It would be certainly faster than O(n)
@@ -222,22 +220,6 @@ uint32_t vanilla1121_getVisiableObject(const uint64_t targetGUID) {
     return getObject_byGUID(targetGUID);
 }
 
-
-/*
-* This implementation is based on direct memory reading. (Which is common knowledge)
-* However when player jump onto transport, it does not take the trasport coordinates into consideration.
-
-C3Vector vanilla1121_unitPosition(uint32_t unit) {
-    float* positionPtr = reinterpret_cast<float*>(vanilla1121_unitCMovement(unit) + 0x10);
-
-    C3Vector result = {};
-    result.x = positionPtr[0];
-    result.y = positionPtr[1];
-    result.z = positionPtr[2];
-
-    return result;
-}
-*/
 
 // This implementation is from 0x50e9ce
 // It would lead to float * __thiscall CGUnit_GetPosition_0x5f1f10(void *this,float *returnC3Vector)
@@ -267,10 +249,6 @@ C3Vector vanilla1121_unitPosition(uint32_t unit) {
 
 float vanilla1121_unitFacing(uint32_t unit) {
     return *reinterpret_cast<float*>(vanilla1121_unitCMovement(unit) + 0x1c);
-}
-
-uint32_t vanilla1121_unitMovementFlags(uint32_t unit) {
-    return *reinterpret_cast<uint32_t*>(vanilla1121_unitCMovement(unit) + 0x40);
 }
 
 bool vanilla1121_unitIsMoving(uint32_t unit) {
@@ -368,24 +346,6 @@ float vanilla1121_unitCombatReach(uint32_t unit) {
     return *reinterpret_cast<float*>(attr + 0x1f0);
 }
 
-float vanilla1121_unitScaleX(uint32_t unit) {
-    if (unit == 0) {
-        return -1.0f;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
-        return -1.0f;
-    }
-
-    // Get OBJECT_FIELD_SCALE_X. It's not in Unit but in Object descriptor so it's a minus.
-    return *reinterpret_cast<float*>(attr - 0x4 * 2);
-}
-
 bool vanilla1121_unitInLineOfSight(uint32_t unit0, uint32_t unit1) {
     if (unit0 == unit1) {
         return true;
@@ -464,16 +424,6 @@ int vanilla1121_objectType(uint32_t targetObject) {
     }
 
     return *reinterpret_cast<int*>(targetObject + 0x14);
-}
-
-int vanilla1121_unitReaction(uint32_t unit) {
-    uint32_t target = unit;
-    uint32_t self = vanilla1121_getVisiableObject(vanilla1121_unitGUID("player"));
-    if (target == 0 || self == 0) {
-        return -1;
-    }
-
-    return p_UnitReaction(self, target);
 }
 
 
@@ -621,20 +571,8 @@ uint64_t vanilla1121_getCameraLookingAtGUID(uint32_t camera) {
     return *reinterpret_cast<uint64_t*>(camera + 0x88);
 }
 
-float vanilla1121_getCameraCurrentDistance(uint32_t camera) {
-    return *reinterpret_cast<float*>(camera + 0xec);
-}
-
-float vanilla1121_getCameraDesiredDistance(uint32_t camera) {
-    return *reinterpret_cast<float*>(camera + 0x198);
-}
-
 float vanilla1121_getCameraNearClip(uint32_t camera) {
     return *reinterpret_cast<float*>(camera + 0x38);
-}
-
-float vanilla1121_getCameraFarClip(uint32_t camera) {
-    return *reinterpret_cast<float*>(camera + 0x3c);
 }
 
 float vanilla1121_getCameraAspectRatio(uint32_t camera) {
@@ -714,21 +652,6 @@ int vanilla1121_getTargetMark(uint64_t targetGUID) {
     return slot < 8 ? slot + 1 : -1;
 }
 
-void vanilla1121_runScript(std::string luaScript) {
-    typedef int(__fastcall* SCRIPT_RUNSCRIPT)(void*);
-    auto p_Script_RunScript = reinterpret_cast<SCRIPT_RUNSCRIPT>(0x48B980);
-
-    void* L = GetContext();
-
-    // The game's RunScript is designed to work with addons. So it would read stack item no.1 as the script (which is Lua argument no.1)
-    // However we are using it as a general purpose RunScript, there is no guarantee that the stack is clean
-    // So we try to move the script to stack item no.1
-    lua_pushstring(L, luaScript);
-    lua_insert(L, 1);
-    p_Script_RunScript(L);
-    lua_remove(L, 1);
-}
-
 float vectorLength(const C3Vector& vec) {
     return std::sqrt(vec.x * vec.x + vec.y * vec.y + vec.z * vec.z);
 }
@@ -740,10 +663,6 @@ C3Vector vectorCrossProduct(const C3Vector& a, const C3Vector& b) {
     result.z = a.x * b.y - a.y * b.x;
 
     return result;
-}
-
-float vectorDotProduct(const C3Vector& a, const C3Vector& b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
 void vectorNormalize(C3Vector& vec) {
@@ -776,14 +695,6 @@ float angleBetweenVectors(C3Vector& a, C3Vector& b) {
     }
 }
 
-void lua_newtable(void* L) {
-    return p_lua_newtable(L);
-}
-
-void lua_settable(void* L, int index) {
-    return p_lua_settable(L, index);
-}
-
 void lua_gettable(void* L, int index) {
     return p_lua_gettable(L, index);
 }
@@ -800,37 +711,8 @@ void lua_remove(void* L, int index) {
     return p_lua_remove(L, index);
 }
 
-void lua_insert(void* L, int index) {
-    return p_lua_insert(L, index);
-}
-
-uint32_t vanilla1121_unitCMovement(uint32_t unit) {
-    return *reinterpret_cast<uint32_t*>(unit + 0x118);
-}
-
-uint32_t vanilla1121_gameTick() {
-    return *reinterpret_cast<uint32_t*>(0xcf0bc8);
-}
-
 float vanilla1121_unitCollisionBoxHeight(uint32_t unit) {
     return *reinterpret_cast<float*>(vanilla1121_unitCMovement(unit) + 0xb4);
-}
-
-uint32_t vanilla1121_unitMountDisplayID(uint32_t unit) {
-    if (unit == 0) {
-        return 0;
-    }
-
-    // Unit descriptor (right after the Object descriptor).
-    // The 0x110 is what I read from the game, but the common knowleadge of object + 0x8 = object descriptor is also fit.
-    // I guess it's a compiler decision to make up this 0x110 magic number.
-    uint32_t attr = *reinterpret_cast<uint32_t*>(unit + 0x110);
-    if (attr == 0 || (attr & 1) != 0) {
-        // we don't have attribute info.
-        return 0;
-    }
-
-    return *reinterpret_cast<uint32_t*>(attr + 0x1fc);
 }
 
 bool vanilla1121_unitIsMounted(uint32_t unit) {
@@ -868,10 +750,6 @@ RECT vanilla1121_gameClientRect() {
         ZeroMemory(&result, sizeof result);
     }
     return result;
-}
-
-uint32_t vanilla1121_worldFrame() {
-    return *reinterpret_cast<uint32_t*>(0xb4b2bc);
 }
 
 float vanilla1121_worldFrameBottomNDC() {
@@ -944,56 +822,6 @@ std::string vanilla1121_getCVar(const std::string& name) {
 
 uint64_t vanilla1121_unitGUID(uint32_t unit) {
     return *reinterpret_cast<uint64_t*>(unit + 0x30);
-}
-
-std::string vanilla1121_isInInstance() {
-    int test1 = *reinterpret_cast<int*>(0xb4e378);
-    int test2 = *reinterpret_cast<int*>(0xc0daac);
-    if (-1 < test1 && test1 <= test2) {
-        uint32_t data1 = *reinterpret_cast<uint32_t*>(0xc0daa8);
-        uint32_t data2 = *reinterpret_cast<int*>(data1 + test1 * 4);
-        if (data2 != NULL) {
-            uint32_t data3 = *reinterpret_cast<uint32_t*>(data2 + 8);
-            if (data3 < 4) {
-                char* namePtr = *reinterpret_cast<char**>(0x83de58 + data3 * 4);
-                std::string result{ namePtr };
-                return result;
-            }
-            else {
-                return "none";
-            }
-        }
-        else {
-            return "error";
-        }
-    }
-    else {
-        return "error";
-    }
-}
-
-void vanilla1121_unitDisable(uint32_t unit) {
-    if (unit == NULL || (unit & 1) != 0) {
-        return;
-    }
-
-    // All thanks to pepopo978
-    typedef void(__thiscall* DISABLEUNIT)(uint32_t self);
-    auto p_disableUnit = reinterpret_cast<DISABLEUNIT>(0x5fbb60);
-    p_disableUnit(unit);
-}
-
-void vanilla1121_unitEnable(uint32_t unit) {
-    if (unit == NULL || (unit & 1) != 0) {
-        return;
-    }
-
-    // All thanks to pepopo978
-    typedef void(__thiscall* ENABLEUNIT)(uint32_t self);
-    auto p_enableUnit = reinterpret_cast<ENABLEUNIT>(0x5fbd60);
-    auto p_postEnableUnit = reinterpret_cast<ENABLEUNIT>(0x5fbe00);
-    p_enableUnit(unit);
-    p_postEnableUnit(unit);
 }
 
 C3Vector vectorSubtract(const C3Vector& a, const C3Vector& b) {
@@ -1130,19 +958,5 @@ bool retAddressCheck(uintptr_t ret) {
         return false;
     }
     return true;
-}
-
-void vanilla1121_enableGC(void* L) {
-    typedef void(__fastcall* ENABLEGC)(void*);
-    auto fun = reinterpret_cast<ENABLEGC>(0x6f43c0);
-    fun(L);
-    return;
-}
-
-void vanilla1121_disableGC(void* L) {
-    typedef void(__fastcall* DISABLEGC)(void*);
-    auto fun = reinterpret_cast<DISABLEGC>(0x6f43d0);
-    fun(L);
-    return;
 }
 

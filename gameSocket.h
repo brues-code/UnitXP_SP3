@@ -11,4 +11,3 @@
 
 bool gameSocket_isQuickACK();
 bool gameSocket_hasSmallerMTU();
-bool gameSocket_hasBiggerWindow();
