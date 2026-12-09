@@ -156,7 +156,7 @@ int vanilla1121_unitCanBeAttacked(uint32_t unit);
 int vanilla1121_unitIsDead(uint32_t unit);
 // Return 1 for player controlling, 0 for not, -1 for error
 int vanilla1121_unitIsControlledByPlayer(uint32_t unit);
-// Get object's classification: normal, elite, rare elite, world boss, rare. Return -1 for error.
+// Get a unit's classification: normal, elite, rare elite, world boss, rare; normal for a player, a pet or no unit
 int vanilla1121_unitClassification(uint32_t unit);
 // Search visiable objects for GUID and return its address as uint32_t (Because uint32_t is easier to do math than void*)
 uint32_t vanilla1121_getVisiableObject(const uint64_t targetGUID);

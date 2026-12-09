@@ -472,29 +472,11 @@ uint64_t vanilla1121_unitTargetGUID(uint32_t unit) {
 
 int vanilla1121_unitClassification(uint32_t unit) {
     if (unit == 0) {
-        return -1;
+        return CLASSIFICATION_NORMAL;
     }
-
-    uint32_t attr0 = *reinterpret_cast<uint32_t*>(unit + 0xb30);
-    if (attr0 == 0 || (attr0 & 1) != 0) {
-        // we don't have attribute info.
-        return -1;
-    }
-
-    const uint32_t attr1 = unitFields(unit);
-    if (attr1 == 0) {
-        return -1;
-    }
-
-    uint32_t data1 = *reinterpret_cast<uint32_t*>(attr1 + 0x214);
-
-    if (attr0 != 0 && data1 == 0) {
-        int data0 = *reinterpret_cast<int*>(attr0 + 0x20);
-        return data0;
-    }
-    else {
-        return -1;
-    }
+    // CGUnit_C::GetCreatureRank 0x605620: the creature record's rank for a unit without a pet number, else 0
+    typedef int(__thiscall* GETCREATURERANK)(uint32_t unit);
+    return reinterpret_cast<GETCREATURERANK>(0x605620)(unit);
 }
 
 int vanilla1121_unitCreatureType(uint32_t unit) {
