@@ -822,46 +822,6 @@ int lua_pcall(void* L, int nArgs, int nResults, int errFunction) {
     return p_lua_pcall(L, nArgs, nResults, errFunction);
 }
 
-static void getExeTextSectionAddress(uintptr_t& min, uintptr_t& max) {
-    // By ChatGPT
-
-    HMODULE exe = GetModuleHandle(NULL);
-    if (exe == NULL) {
-        MessageBoxW(NULL, utf8_to_utf16(u8"Failed to get module handle of the game.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-        return;
-    }
-
-    auto* base = reinterpret_cast<std::uint8_t*>(exe);
-
-    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) {
-        MessageBoxW(NULL, utf8_to_utf16(u8"DOS header is wrong.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-        return;
-    }
-
-    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) {
-        MessageBoxW(NULL, utf8_to_utf16(u8"NT header is wrong.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-        return;
-    }
-
-    auto* section = IMAGE_FIRST_SECTION(nt);
-
-    for (unsigned int i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
-        if (std::memcmp(section->Name, ".text", 5) == 0) {
-            min = reinterpret_cast<uintptr_t>(base + section->VirtualAddress);
-
-            uintptr_t size = section->Misc.VirtualSize ? section->Misc.VirtualSize : section->SizeOfRawData;
-
-            max = min + size;
-
-            return;
-        }
-    }
-    MessageBoxW(NULL, utf8_to_utf16(u8"Failed to determine .text section of the game.").data(), utf8_to_utf16(u8"UnitXP Service Pack 3").data(), MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-    return;
-}
-
 static std::string getModuleNameFromAddress(uintptr_t addr) {
     // By ChatGPT
     HMODULE hMod = NULL;
@@ -876,14 +836,16 @@ static std::string getModuleNameFromAddress(uintptr_t addr) {
 }
 
 bool retAddressCheck(uintptr_t ret) {
-    static uintptr_t minText = 0;
-    static uintptr_t maxText = 0;
-
-    if (minText == 0 || maxText == 0) {
-        getExeTextSectionAddress(minText, maxText);
+    // s_textSectionStart and s_textSectionEnd, the exe's .text section, which FindTextSection 0x42a380
+    // stores on the client's first function pointer check
+    const uint32_t& textStart = *reinterpret_cast<const uint32_t*>(0x884800);
+    const uint32_t& textEnd = *reinterpret_cast<const uint32_t*>(0x884c00);
+    if (textStart == 0 || textEnd == 0) {
+        typedef void(__cdecl* FINDTEXTSECTION)();
+        reinterpret_cast<FINDTEXTSECTION>(0x42a380)();
     }
 
-    if (ret < minText || ret >= maxText) {
+    if (ret < textStart || ret >= textEnd) {
         static bool skipMessage = false;
         if (skipMessage == false) {
             std::stringstream ss{};
