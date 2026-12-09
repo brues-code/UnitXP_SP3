@@ -11,28 +11,12 @@ float UnitXP_distanceBetween(const C3Vector& pos0, const C3Vector& pos1) {
 }
 
 // return -1 for error
-// This function is using void* to prevent implicit conversion from uint32_t to uint64_t
-float UnitXP_distanceBetween(const void* unit0void, const void* unit1void, distanceMeters meter) {
-    if (!unit0void || !unit1void) {
+float unitDistance(uint32_t unit0, uint32_t unit1, distanceMeters meter) {
+    if (vanilla1121_isUnit(unit0) == false || vanilla1121_isUnit(unit1) == false) {
         return -1;
     }
-
-    uint32_t unit0 = reinterpret_cast<uint32_t>(unit0void);
-    uint32_t unit1 = reinterpret_cast<uint32_t>(unit1void);
-
-    if ((unit0 & 1) != 0 || (unit1 & 1) != 0) {
-        return -1;
-    }
-
     if (unit0 == unit1) {
         return 0.0f;
-    }
-
-    if (vanilla1121_isUnit(unit0) == false) {
-        return -1;
-    }
-    if (vanilla1121_isUnit(unit1) == false) {
-        return -1;
     }
 
     C3Vector pos0 = vanilla1121_unitPosition(unit0);
@@ -93,22 +77,6 @@ float UnitXP_distanceBetween(const void* unit0void, const void* unit1void, dista
 }
 
 // return -1 for error
-float UnitXP_distanceBetween(const uint64_t guid0, const uint64_t guid1, distanceMeters meter) {
-    if (guid0 == 0 || guid1 == 0) {
-        return -1.0f;
-    }
-
-    if (guid0 == guid1) {
-        return 0.0f;
-    }
-
-    return UnitXP_distanceBetween(
-        reinterpret_cast<void*>(vanilla1121_unitObject(guid0)),
-        reinterpret_cast<void*>(vanilla1121_unitObject(guid1)),
-        meter);
-}
-
-// return -1 for error
 float UnitXP_distanceBetween(const string unit0, const string unit1, distanceMeters meter) {
-    return UnitXP_distanceBetween(vanilla1121_unitGUID(unit0), vanilla1121_unitGUID(unit1), meter);
+    return unitDistance(vanilla1121_unitObject(vanilla1121_unitGUID(unit0)), vanilla1121_unitObject(vanilla1121_unitGUID(unit1)), meter);
 }

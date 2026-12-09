@@ -14,6 +14,7 @@ enum distanceMeters {
 };
 
 float UnitXP_distanceBetween(const C3Vector& pos0, const C3Vector& pos1);
-float UnitXP_distanceBetween(const void* unit0, const void* unit1, distanceMeters meter = METER_GAUSSIAN);
-float UnitXP_distanceBetween(const uint64_t guid0, const uint64_t guid1, distanceMeters meter = METER_GAUSSIAN);
+// The distance between two units by a meter; -1 when either is not a unit or a player
+float unitDistance(uint32_t unit0, uint32_t unit1, distanceMeters meter = METER_GAUSSIAN);
+// The same between the units two unit tokens or hex GUIDs name
 float UnitXP_distanceBetween(const std::string unit0, const std::string unit1, distanceMeters meter = METER_GAUSSIAN);

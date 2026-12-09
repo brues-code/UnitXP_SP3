@@ -72,12 +72,12 @@ static bool closerThan(const mob_entity& a, const mob_entity& b) {
 }
 
 bool targetNearestEnemy(float distanceLimit) {
-    void* player = reinterpret_cast<void*>(playerUnit());
+    const uint32_t player = playerUnit();
 
     vector<mob_entity> mobs{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit));
-        if (distance <= distanceLimit && UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1) {
+        float distance = unitDistance(player, unit);
+        if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
             mobs.push_back(mob(unit, distance));
         }
     }
@@ -90,12 +90,12 @@ bool targetNearestEnemy(float distanceLimit) {
 }
 
 bool targetEnemyWithMostHP(float distanceLimit) {
-    void* player = reinterpret_cast<void*>(playerUnit());
+    const uint32_t player = playerUnit();
 
     vector<mob_entity> mobs{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit));
-        if (distance <= distanceLimit && UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1) {
+        float distance = unitDistance(player, unit);
+        if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
             mob_entity m = mob(unit, distance);
             m.currentHP = vanilla1121_unitCurrentHP(unit);
             mobs.push_back(m);
@@ -113,11 +113,11 @@ bool targetEnemyWithMostHP(float distanceLimit) {
 }
 
 bool targetWorldBoss(float distanceLimit) {
-    void* player = reinterpret_cast<void*>(playerUnit());
+    const uint32_t player = playerUnit();
 
     vector<mob_entity> mobs{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit));
+        float distance = unitDistance(player, unit);
         if (distance <= distanceLimit && vanilla1121_unitClassification(unit) == CLASSIFICATION_WORLDBOSS) {
             mobs.push_back(mob(unit, distance));
         }
@@ -204,12 +204,12 @@ bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
         return targetNearestEnemy(targetingFarRange);
     }
 
-    void* player = reinterpret_cast<void*>(playerUnit());
+    const uint32_t player = playerUnit();
 
     vector<mob_entity> list{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit), METER_RANGED);
-        if (distance <= targetingFarRange && UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1) {
+        float distance = unitDistance(player, unit, METER_RANGED);
+        if (distance <= targetingFarRange && unitInSight(player, unit) == 1) {
             list.push_back(mob(unit, distance));
         }
     }
@@ -238,11 +238,11 @@ bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, strin
         }
     }
 
-    void* player = reinterpret_cast<void*>(playerUnit());
+    const uint32_t player = playerUnit();
 
     vector<mob_entity> list{};
     for (uint32_t unit : enemiesInCone()) {
-        mob_entity m = mob(unit, UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit)));
+        mob_entity m = mob(unit, unitDistance(player, unit));
         m.targetMark = vanilla1121_getTargetMark(m.GUID);
         if (m.targetMark > 0 && markInList(m.targetMark, priorityList) < priorityList.size()) {
             list.push_back(m);
@@ -274,20 +274,20 @@ bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction) {
         return targetNearestEnemy(targetingFarRange);
     }
 
-    void* player = reinterpret_cast<void*>(playerUnit());
+    const uint32_t player = playerUnit();
 
     vector<mob_entity> meleeRange{};
     vector<mob_entity> chargeRange{};
     vector<mob_entity> farRange{};
     for (uint32_t unit : enemiesInCone()) {
-        float distance = UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit), METER_RANGED);
+        float distance = unitDistance(player, unit, METER_RANGED);
         if (distance > targetingFarRange) {
             continue;
         }
 
-        bool inSight = UnitXP_inSight(player, reinterpret_cast<void*>(unit)) == 1;
+        bool inSight = unitInSight(player, unit) == 1;
         if (distance <= 8.0f) {
-            if (inSight || UnitXP_distanceBetween(player, reinterpret_cast<void*>(unit), METER_MELEE_AUTOATTACK) < 5.0f) {
+            if (inSight || unitDistance(player, unit, METER_MELEE_AUTOATTACK) < 5.0f) {
                 meleeRange.push_back(mob(unit, distance));
             }
         }

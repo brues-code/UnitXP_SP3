@@ -153,7 +153,7 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
     }
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
-    if (0 >= camera_inSight(reinterpret_cast<void*>(vanilla1121_unitObject(m_stickToGUID)))) {
+    if (0 >= camera_inSight(vanilla1121_unitObject(m_stickToGUID))) {
         return 0;
     }
 
@@ -322,7 +322,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         static_cast<int>(screenPos.y) + static_cast<int>(push * (m_pushEndY - m_pushStartY)) + shakeY);
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
-    if (0 >= camera_inSight(reinterpret_cast<void*>(vanilla1121_unitObject(m_stickToGUID)))) {
+    if (0 >= camera_inSight(vanilla1121_unitObject(m_stickToGUID))) {
         return 0;
     }
 

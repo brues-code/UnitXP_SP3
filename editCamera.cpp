@@ -483,8 +483,8 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
                     uint32_t t = vanilla1121_unitObject(targetGUID);
                     if (t > 0 &&
                         ((vanilla1121_objectType(t) == OBJECT_TYPE_Player && vanilla1121_unitCanBeAttacked(t) == 0) || (vanilla1121_objectType(t) == OBJECT_TYPE_Unit && vanilla1121_unitIsControlledByPlayer(t) == 0))) {
-                        if (UnitXP_distanceBetween("player", "target", METER_RANGED) < 50.0f
-                            && UnitXP_inSight("player", "target")) {
+                        const uint32_t player = vanilla1121_unitObject(vanilla1121_playerGUID());
+                        if (unitDistance(player, t, METER_RANGED) < 50.0f && unitInSight(player, t) == 1) {
                             C3Vector targetPosition = vanilla1121_unitPosition(t);
                             targetPosition.z += vanilla1121_unitCollisionBoxHeight(t);
                             cameraFollowPosition(camera, targetPosition);

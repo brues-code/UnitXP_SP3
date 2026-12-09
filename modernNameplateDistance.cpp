@@ -91,13 +91,13 @@ static int shouldHaveNameplate(void* voidUnit) {
 
     const float nearPlayerDistance = 8.0f;
     if (showInCombatNameplatesNearPlayer && vanilla1121_unitInCombat(reinterpret_cast<uint32_t>(voidUnit))) {
-        float distance = UnitXP_distanceBetween(guidUnderNameplate, vanilla1121_playerGUID(), METER_RANGED);
+        float distance = unitDistance(reinterpret_cast<uint32_t>(voidUnit), vanilla1121_unitObject(vanilla1121_playerGUID()), METER_RANGED);
         if (distance >= 0.0f && distance < nearPlayerDistance) {
             return 1;
         }
     }
 
-    bool inSight = (camera_inSight(voidUnit) > 0);
+    bool inSight = (camera_inSight(reinterpret_cast<uint32_t>(voidUnit)) > 0);
 
     C3Vector pos0 = editCamera_translatedPosition();
     C3Vector pos1 = vanilla1121_unitPosition(reinterpret_cast<uint32_t>(voidUnit));
