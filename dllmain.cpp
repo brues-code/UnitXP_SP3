@@ -326,51 +326,26 @@ static int __fastcall detoured_UnitXP(void* L) {
             }
         }
         else if (cmd == "weatherAlwaysClear") {
+            // "enable" and "disable" switch always-clear weather on and off for every type; the others let one type
+            // through or turn it away. Each returns whether rain, snow and sandstorm are let through.
             string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                weather_noRain = true;
-                weather_noSnow = true;
-                weather_noSandstorm = true;
-                lua_pushboolean(L, true);
+            if (subcmd == "enable" || subcmd == "disable") {
+                weather_noRain = weather_noSnow = weather_noSandstorm = subcmd == "enable";
             }
-            else if (subcmd == "disable") {
-                weather_noRain = false;
-                weather_noSnow = false;
-                weather_noSandstorm = false;
-                lua_pushboolean(L, false);
+            else if (subcmd == "enableRain" || subcmd == "disableRain") {
+                weather_noRain = subcmd == "disableRain";
             }
-            else if (subcmd == "enableRain") {
-                weather_noRain = false;
-                lua_pushboolean(L, true);
+            else if (subcmd == "enableSnow" || subcmd == "disableSnow") {
+                weather_noSnow = subcmd == "disableSnow";
             }
-            else if (subcmd == "disableRain") {
-                weather_noRain = true;
-                lua_pushboolean(L, false);
-            }
-            else if (subcmd == "enableSnow") {
-                weather_noSnow = false;
-                lua_pushboolean(L, true);
-            }
-            else if (subcmd == "disableSnow") {
-                weather_noSnow = true;
-                lua_pushboolean(L, false);
-            }
-            else if (subcmd == "enableSandstorm") {
-                weather_noSandstorm = false;
-                lua_pushboolean(L, true);
-            }
-            else if (subcmd == "disableSandstorm") {
-                weather_noSandstorm = true;
-                lua_pushboolean(L, false);
-            }
-            else {
-                lua_pushboolean(L, !weather_noRain);
-                lua_pushboolean(L, !weather_noSnow);
-                lua_pushboolean(L, !weather_noSandstorm);
-                return 3;
+            else if (subcmd == "enableSandstorm" || subcmd == "disableSandstorm") {
+                weather_noSandstorm = subcmd == "disableSandstorm";
             }
             weather_refresh();
-            return 1;
+            lua_pushboolean(L, !weather_noRain);
+            lua_pushboolean(L, !weather_noSnow);
+            lua_pushboolean(L, !weather_noSandstorm);
+            return 3;
         }
         else if (cmd == "combatTextSP3") {
             string subcmd{ lua_tostring(L, 2) };
