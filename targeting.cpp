@@ -90,6 +90,33 @@ bool targetNearestEnemy(float distanceLimit) {
     return true;
 }
 
+bool targetFarthestInCombatEnemy(float distanceLimit) {
+    const uint32_t player = playerUnit();
+    if (vanilla1121_unitInCombat(player) == false) {
+        return false;
+    }
+
+    vector<mob_entity> mobs{};
+    for (uint32_t unit : enemiesInCone()) {
+        if (vanilla1121_objectType(unit) != OBJECT_TYPE_Unit || vanilla1121_unitInCombat(unit) == false) {
+            continue;
+        }
+        float distance = unitDistance(player, unit, METER_RANGED);
+        if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
+            mobs.push_back(mob(unit, distance));
+        }
+    }
+
+    if (mobs.empty()) {
+        return false;
+    }
+    const uint64_t farthest = max_element(mobs.begin(), mobs.end(), closerThan)->GUID;
+    if (farthest != vanilla1121_targetGUID()) {
+        vanilla1121_target(farthest);
+    }
+    return true;
+}
+
 bool targetEnemyWithMostHP(float distanceLimit) {
     const uint32_t player = playerUnit();
 

@@ -24,6 +24,9 @@ extern float targetingFarRange;
 
 // Return true when found a target
 bool targetNearestEnemy(float distanceLimit);
+// The farthest creature that fights, in sight and within distanceLimit, picked only while the player fights; the
+// target stays when there is none
+bool targetFarthestInCombatEnemy(float distanceLimit);
 bool targetEnemyWithMostHP(float distanceLimit);
 bool targetWorldBoss(float distanceLimit);
 bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction);

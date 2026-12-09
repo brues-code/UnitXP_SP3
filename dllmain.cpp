@@ -211,6 +211,18 @@ static int __fastcall detoured_UnitXP(void* L) {
                 }
                 return 1;
             }
+            // A range in yards may follow; the far range otherwise
+            if (subcmd == "farthestInCombat") {
+                float distanceLimit = targetingFarRange;
+                if (lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
+                    double n = lua_tonumber(L, 3);
+                    if (n > 0.0 && n < FLT_MAX) {
+                        distanceLimit = static_cast<float>(n);
+                    }
+                }
+                lua_pushboolean(L, targetFarthestInCombatEnemy(distanceLimit));
+                return 1;
+            }
             if (subcmd == "mostHP") {
                 lua_pushboolean(L, targetEnemyWithMostHP(targetingFarRange));
                 return 1;
