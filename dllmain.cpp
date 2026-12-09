@@ -38,13 +38,6 @@ HMODULE moduleSelf = 0;
 // Script::UnitXP 0x517350, the client's Lua UnitXP(), which UnitXP_SP3 extends with its commands
 static LUA_CFUNCTION p_original_UnitXP = NULL;
 
-// CheckFunctionPointer 0x42a320: void __fastcall (uint32_t address)
-typedef void(__fastcall* CHECKFUNCTIONPOINTER)(uint32_t);
-static CHECKFUNCTIONPOINTER p_original_function_address_check_0x42a320 = NULL;
-static void __fastcall disabled_function_address_check_0x42a320(uint32_t addr) {
-    return;
-}
-
 static int __fastcall detoured_UnitXP(void* L) {
     if (lua_gettop(L) >= 2) {
         string cmd{ lua_tostring(L, 1) };
@@ -658,7 +651,6 @@ static int __fastcall detoured_UnitXP(void* L) {
 }
 
 static const HookRegistration hooks[] = {
-    { "CheckFunctionPointer", 0x42a320, &disabled_function_address_check_0x42a320, &p_original_function_address_check_0x42a320 },
     { "Script::UnitXP", 0x517350, &detoured_UnitXP, &p_original_UnitXP },
 };
 
