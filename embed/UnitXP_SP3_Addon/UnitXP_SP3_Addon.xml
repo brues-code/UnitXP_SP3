@@ -160,12 +160,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Toggle visibility of the minimap button");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Toggle visibility of the minimap button");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -185,12 +185,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Nameplates would also check camera's line of sight in addition to distance");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Nameplates would also check camera's line of sight in addition to distance");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -210,12 +210,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Other nameplates would disappear when a target is selected");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Other nameplates would disappear when a target is selected");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -235,12 +235,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Other nameplates would disappear when some nameplates are raid-marked");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Other nameplates would disappear when some nameplates are raid-marked");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -260,12 +260,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Aside from prioritized nameplates, only those in-combat/damaged/PvP-flagged nameplates would be shown");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Aside from prioritized nameplates, only those in-combat/damaged/PvP-flagged nameplates would be shown");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -285,12 +285,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Aside from prioritized nameplates, only those in-combat critters would have nameplates");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Aside from prioritized nameplates, only those in-combat critters would have nameplates");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -310,12 +310,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("In-combat nameplates in small range would be shown regardless of occlusion");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("In-combat nameplates in small range would be shown regardless of occlusion");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -335,13 +335,13 @@
 						UnitXP_SP3_UI_OnClick(this);
 					</OnClick>
 					<OnEnter>
-            xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            xpsp3tooltip:SetText("Flash operating system's taskbar icon when the game requires attention");
-			xpsp3tooltip:AddLine("When the game is in background/minimized",1,1,1);
-            xpsp3tooltip:Show();
+            GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            GameTooltip:SetText("Flash operating system's taskbar icon when the game requires attention");
+			GameTooltip:AddLine("When the game is in background/minimized",1,1,1);
+            GameTooltip:Show();
           </OnEnter>
 					<OnLeave>
-            xpsp3tooltip:Hide();
+            GameTooltip:Hide();
           </OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -361,13 +361,13 @@
 						UnitXP_SP3_UI_OnClick(this);
 					</OnClick>
 					<OnEnter>
-            			xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            			xpsp3tooltip:SetText("Play operating system's default sound when the game requires attention");
-						xpsp3tooltip:AddLine("When the game is in background/minimized",1,1,1);
-            			xpsp3tooltip:Show();
+            			GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            			GameTooltip:SetText("Play operating system's default sound when the game requires attention");
+						GameTooltip:AddLine("When the game is in background/minimized",1,1,1);
+            			GameTooltip:Show();
         			</OnEnter>
 					<OnLeave>
-            			xpsp3tooltip:Hide();
+            			GameTooltip:Hide();
         			</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -387,13 +387,13 @@
 						UnitXP_SP3_UI_OnClick(this);
 					</OnClick>
 					<OnEnter>
-            xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            xpsp3tooltip:SetText("Generate PNG screenshot");
-			xpsp3tooltip:AddLine("In-game screenshots would be in larger PNG files instead of JPEG files",1,1,1);
-            xpsp3tooltip:Show();
+            GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            GameTooltip:SetText("Generate PNG screenshot");
+			GameTooltip:AddLine("In-game screenshots would be in larger PNG files instead of JPEG files",1,1,1);
+            GameTooltip:Show();
           </OnEnter>
 					<OnLeave>
-            xpsp3tooltip:Hide();
+            GameTooltip:Hide();
           </OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -413,12 +413,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Camera would keep its height during shapeshifting");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Camera would keep its height during shapeshifting");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -438,13 +438,13 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Camera eases into zoom, height and turns");
-				xpsp3tooltip:AddLine("Unchecked, the camera jumps to them at once",1,1,1);
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Camera eases into zoom, height and turns");
+				GameTooltip:AddLine("Unchecked, the camera jumps to them at once",1,1,1);
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -464,12 +464,12 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("This would fix FPS-drop at the cost of losing raining particles");
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("This would fix FPS-drop at the cost of losing raining particles");
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -489,13 +489,13 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Alternative style for floating combat text");
-				xpsp3tooltip:AddLine("It requires d3dx9_43.dll which is from DirectX End-User Runtimes",1,1,1);
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Alternative style for floating combat text");
+				GameTooltip:AddLine("It requires d3dx9_43.dll which is from DirectX End-User Runtimes",1,1,1);
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -515,13 +515,13 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Don't show that purple message when gaining experience point");
-				xpsp3tooltip:AddLine("Some people don't like it...",1,1,1);
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Don't show that purple message when gaining experience point");
+				GameTooltip:AddLine("Some people don't like it...",1,1,1);
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -541,13 +541,13 @@
 					UnitXP_SP3_UI_OnClick(this);
 				</OnClick>
 					<OnEnter>
-            	xpsp3tooltip:SetOwner(this, "ANCHOR_RIGHT");
-            	xpsp3tooltip:SetText("Crits pop up and settle, then float away");
-				xpsp3tooltip:AddLine("Unchecked, they fade in and shake",1,1,1);
-            	xpsp3tooltip:Show();
+            	GameTooltip:SetOwner(this, "ANCHOR_RIGHT");
+            	GameTooltip:SetText("Crits pop up and settle, then float away");
+				GameTooltip:AddLine("Unchecked, they fade in and shake",1,1,1);
+            	GameTooltip:Show();
           		</OnEnter>
 					<OnLeave>
-            	xpsp3tooltip:Hide();
+            	GameTooltip:Hide();
           		</OnLeave>
 				</Scripts>
 			</CheckButton>
@@ -584,13 +584,13 @@
 				</Layers>
 				<Scripts>
 					<OnEditFocusGained>
-           			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
-           			xpsp3tooltip:SetText("Adjust combat text font size");
-					xpsp3tooltip:AddLine("Range from 10 to 99. Press Enter to confirm",1,1,1);
-           			xpsp3tooltip:Show();
+           			GameTooltip:SetOwner(this, "ANCHOR_LEFT");
+           			GameTooltip:SetText("Adjust combat text font size");
+					GameTooltip:AddLine("Range from 10 to 99. Press Enter to confirm",1,1,1);
+           			GameTooltip:Show();
        			</OnEditFocusGained>
 					<OnEditFocusLost>
-           			xpsp3tooltip:Hide();
+           			GameTooltip:Hide();
        			</OnEditFocusLost>
 					<OnEnterPressed>
 					UnitXP_SP3_UI_OnClick(this);
@@ -631,13 +631,13 @@
 				</Layers>
 				<Scripts>
 					<OnEditFocusGained>
-           			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
-           			xpsp3tooltip:SetText("Raise or lower combat text on enemies");
-					xpsp3tooltip:AddLine("Range from 0 to 256. Press Enter to confirm",1,1,1);
-           			xpsp3tooltip:Show();
+           			GameTooltip:SetOwner(this, "ANCHOR_LEFT");
+           			GameTooltip:SetText("Raise or lower combat text on enemies");
+					GameTooltip:AddLine("Range from 0 to 256. Press Enter to confirm",1,1,1);
+           			GameTooltip:Show();
        			</OnEditFocusGained>
 					<OnEditFocusLost>
-           			xpsp3tooltip:Hide();
+           			GameTooltip:Hide();
        			</OnEditFocusLost>
 					<OnEnterPressed>
 					UnitXP_SP3_UI_OnClick(this);
@@ -678,13 +678,13 @@
 				</Layers>
 				<Scripts>
 					<OnEditFocusGained>
-           			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
-           			xpsp3tooltip:SetText("Change the font of combat text");
-					xpsp3tooltip:AddLine("Input a font name in operating system. Press Enter to confirm",1,1,1);
-           			xpsp3tooltip:Show();
+           			GameTooltip:SetOwner(this, "ANCHOR_LEFT");
+           			GameTooltip:SetText("Change the font of combat text");
+					GameTooltip:AddLine("Input a font name in operating system. Press Enter to confirm",1,1,1);
+           			GameTooltip:Show();
        			</OnEditFocusGained>
 					<OnEditFocusLost>
-           			xpsp3tooltip:Hide();
+           			GameTooltip:Hide();
        			</OnEditFocusLost>
 					<OnEnterPressed>
 					UnitXP_SP3_UI_OnClick(this);
@@ -725,13 +725,13 @@
 				</Layers>
 				<Scripts>
 					<OnEditFocusGained>
-           			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
-           			xpsp3tooltip:SetText("Limit frames-per-second to the specific value");
-					xpsp3tooltip:AddLine("Zero means no limit. Press Enter to confirm",1,1,1);
-           			xpsp3tooltip:Show();
+           			GameTooltip:SetOwner(this, "ANCHOR_LEFT");
+           			GameTooltip:SetText("Limit frames-per-second to the specific value");
+					GameTooltip:AddLine("Zero means no limit. Press Enter to confirm",1,1,1);
+           			GameTooltip:Show();
        			</OnEditFocusGained>
 					<OnEditFocusLost>
-           			xpsp3tooltip:Hide();
+           			GameTooltip:Hide();
        			</OnEditFocusLost>
 					<OnEnterPressed>
 					UnitXP_SP3_UI_OnClick(this);
@@ -772,13 +772,13 @@
 				</Layers>
 				<Scripts>
 					<OnEditFocusGained>
-           			xpsp3tooltip:SetOwner(this, "ANCHOR_LEFT");
-           			xpsp3tooltip:SetText("Limit background-frames-per-second to the specific value");
-					xpsp3tooltip:AddLine("Zero means no limit. Press Enter to confirm",1,1,1);
-           			xpsp3tooltip:Show();
+           			GameTooltip:SetOwner(this, "ANCHOR_LEFT");
+           			GameTooltip:SetText("Limit background-frames-per-second to the specific value");
+					GameTooltip:AddLine("Zero means no limit. Press Enter to confirm",1,1,1);
+           			GameTooltip:Show();
        			</OnEditFocusGained>
 					<OnEditFocusLost>
-           			xpsp3tooltip:Hide();
+           			GameTooltip:Hide();
        			</OnEditFocusLost>
 					<OnEnterPressed>
 					UnitXP_SP3_UI_OnClick(this);
@@ -898,5 +898,4 @@
       </OnEvent>
 		</Scripts>
 	</Frame>
-	<GameTooltip name="xpsp3tooltip" frameStrata="TOOLTIP" hidden="true" parent="xpsp3Frame" inherits="GameTooltipTemplate" />
 </Ui>
