@@ -51,12 +51,12 @@ endif ()
 message(STATUS "UnitXP_SP3 version ${UNITXP_VERSION_TAG}")
 target_compile_definitions(UnitXP_SP3 PRIVATE UNITXP_VERSION_TAG="${UNITXP_VERSION_TAG}")
 
-# The UnitXP_SP3_Addon addon (embed/UnitXP_SP3_Addon) goes into the DLL as RCDATA resources, which
+# The UnitXP_SP3_Addon addon (src/UnitXP_SP3_Addon) goes into the DLL as RCDATA resources, which
 # embedded_addon.cpp serves to the client in place of any copy in Interface\AddOns.
 include("${CMAKE_SOURCE_DIR}/cmake/embed_addon.cmake")
 embed_addon(
         TARGET UnitXP_SP3
-        ADDON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/embed/UnitXP_SP3_Addon"
+        ADDON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/UnitXP_SP3_Addon"
         RESOURCE_ID 101
         OUT_DIR "${CMAKE_BINARY_DIR}/generated")
 

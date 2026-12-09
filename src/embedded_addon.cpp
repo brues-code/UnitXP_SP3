@@ -3,7 +3,7 @@
 //
 // How:
 //
-//   1. The build embeds each of the addon's files (embed/UnitXP_SP3_Addon) as an RCDATA resource and
+//   1. The build embeds each of the addon's files (src/UnitXP_SP3_Addon) as an RCDATA resource and
 //      generates a manifest of their paths (cmake/embed_addon.cmake).
 //
 //   2. A hook on the client's file reader, SFile::Load, serves every path under

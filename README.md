@@ -234,6 +234,6 @@ To work on the settings addon from disk, put the addon folder in `Interface\AddO
 | Folder | Contents |
 |---|---|
 | `src` | The C++ source of the DLL |
-| `embed/UnitXP_SP3_Addon` | The settings addon. The build puts it into the DLL. |
+| `src/UnitXP_SP3_Addon` | The settings addon. The build puts it into the DLL. |
 | `cmake` | The CMake function that puts the addon into the DLL |
 | `external` | Submodules: [MinHook](https://github.com/TsudaKageyu/minhook) for the hooks, the [D3DX9 headers](https://github.com/misyltoad/mingw-directx-headers), and [stb](https://github.com/nothings/stb) for the screenshot files |
