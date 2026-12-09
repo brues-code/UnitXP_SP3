@@ -2,7 +2,6 @@
 
 #include <cmath>
 #include <string>
-#include <unordered_map>
 #include <map>
 #include <random>
 
@@ -15,88 +14,55 @@ using namespace std;
 
 float behind_threshold = static_cast<float>(M_PI_2);
 
-// We implement 2 cache to workaround issue #10
-// Idea is to call CWorld_Intersect less
-// unitSightCache should be unordered_map too, however I don't know how to implement a hash function for std::pair
-static unordered_map<uint64_t, pair<LARGE_INTEGER, int>> cameraSightCache{};
-static map<pair<uint64_t, uint64_t>, pair<LARGE_INTEGER, int>> unitSightCache{};
-static LARGE_INTEGER cacheTTL = {};
-static LARGE_INTEGER ditcherUnit = {};
-
-// Use a dither to make cache expires more fluently
-static LARGE_INTEGER cacheDither() {
-    if (ditcherUnit.QuadPart == 0) {
-        ditcherUnit.QuadPart = getPerformanceCounterFrequency().QuadPart / 1000;
-    }
-
-    static uniform_int_distribution<int> rDist(0, 60);
-    LARGE_INTEGER result = {};
-    result.QuadPart = ditcherUnit.QuadPart * static_cast<int64_t>(rDist(rnd));
-
-    return result;
-}
-
-static void cameraCacheHousekeeping() {
-    if (cacheTTL.QuadPart == 0) {
-        // According to https://bionumbers.hms.harvard.edu/bionumber.aspx?s=n&v=4&id=110800
-        // "mean auditory reaction times 140-160msec: touch 155msec: visual reaction times 180-200msec msec"
-        // We are going to have 100msec + 60msec dither
-        cacheTTL.QuadPart = getPerformanceCounterFrequency().QuadPart / 10;
-    }
-
-    static int delayCounter = 0;
-    if (++delayCounter < 2000) {
-        return;
-    }
-    else {
-        delayCounter = 0;
-    }
-
-    LARGE_INTEGER now = {};
-    LARGE_INTEGER delta = {};
-    QueryPerformanceCounter(&now);
-
-    for (auto it = cameraSightCache.begin(); it != cameraSightCache.end();) {
-        delta.QuadPart = now.QuadPart - it->second.first.QuadPart;
-        if (delta.QuadPart > cacheTTL.QuadPart) {
-            it = cameraSightCache.erase(it);
+// Line-of-sight results, kept so that CWorld_Intersect runs less (issue #10). According to
+// https://bionumbers.hms.harvard.edu/bionumber.aspx?s=n&v=4&id=110800 visual reaction times are 180-200 ms,
+// so a result lives 100 ms plus a dither of up to 60 ms, which spreads the expiries out.
+template<typename Key>
+class SightCache {
+public:
+    // True with the result when key has a fresh one
+    bool find(const Key& key, int& result) const {
+        auto it = entries.find(key);
+        if (it == entries.end() || now() - it->second.first >= ttl()) {
+            return false;
         }
-        else {
-            it++;
+        result = it->second.second;
+        return true;
+    }
+
+    void store(const Key& key, int result) {
+        static uniform_int_distribution<int> ditherMs(0, 60);
+        entries[key] = make_pair(now() + getPerformanceCounterFrequency().QuadPart / 1000 * ditherMs(rnd), result);
+
+        // Every 2000 stores, drop the results that expired
+        if (++stores < 2000) {
+            return;
+        }
+        stores = 0;
+        const int64_t t = now();
+        for (auto it = entries.begin(); it != entries.end();) {
+            it = t - it->second.first > ttl() ? entries.erase(it) : next(it);
         }
     }
-}
 
-static void unitCacheHousekeeping() {
-    if (cacheTTL.QuadPart == 0) {
-        // According to https://bionumbers.hms.harvard.edu/bionumber.aspx?s=n&v=4&id=110800
-        // "mean auditory reaction times 140-160msec: touch 155msec: visual reaction times 180-200msec msec"
-        // We are going to have 100msec + 60msec dither
-        cacheTTL.QuadPart = getPerformanceCounterFrequency().QuadPart / 10;
+private:
+    static int64_t now() {
+        LARGE_INTEGER t = {};
+        QueryPerformanceCounter(&t);
+        return t.QuadPart;
     }
 
-    static int delayCounter = 0;
-    if (++delayCounter < 2000) {
-        return;
-    }
-    else {
-        delayCounter = 0;
+    static int64_t ttl() {
+        return getPerformanceCounterFrequency().QuadPart / 10;
     }
 
-    LARGE_INTEGER now = {};
-    LARGE_INTEGER delta = {};
-    QueryPerformanceCounter(&now);
+    // The time each result was stored, plus its dither, and the result
+    map<Key, pair<int64_t, int>> entries{};
+    int stores = 0;
+};
 
-    for (auto it = unitSightCache.begin(); it != unitSightCache.end();) {
-        delta.QuadPart = now.QuadPart - it->second.first.QuadPart;
-        if (delta.QuadPart > cacheTTL.QuadPart) {
-            it = unitSightCache.erase(it);
-        }
-        else {
-            it++;
-        }
-    }
-}
+static SightCache<uint64_t> cameraSightCache{};
+static SightCache<pair<uint64_t, uint64_t>> unitSightCache{};
 
 // Return true if position is in camera viewing frustum without checking line of sight. When checkCone is 2.0f, the cone is same as game FoV
 // This implementation is not perfectly fit the actual viewing frustum, as it does not take clip or aspect ratio into consideration.
@@ -273,27 +239,11 @@ int camera_inSight(const void* unitvoid) {
         return 1;
     }
 
-    LARGE_INTEGER now = {};
-    QueryPerformanceCounter(&now);
-
-    auto it = cameraSightCache.find(guid);
-    if (it != cameraSightCache.end()) {
-        LARGE_INTEGER delta = {};
-        delta.QuadPart = now.QuadPart - it->second.first.QuadPart;
-
-        if (delta.QuadPart < cacheTTL.QuadPart) {
-            return it->second.second;
-        }
+    int result = 0;
+    if (cameraSightCache.find(guid, result) == false) {
+        result = test_camera_inSight(unit);
+        cameraSightCache.store(guid, result);
     }
-
-    int result = test_camera_inSight(unit);
-
-    QueryPerformanceCounter(&now);
-    now.QuadPart += cacheDither().QuadPart;
-    cameraSightCache[guid] = make_pair(now, result);
-
-    cameraCacheHousekeeping();
-
     return result;
 }
 
@@ -331,28 +281,12 @@ int UnitXP_inSight(const void* unit0void, const void* unit1void) {
         return 1;
     }
 
-    LARGE_INTEGER now = {};
-    QueryPerformanceCounter(&now);
-
-    auto it = unitSightCache.find(make_pair(guid0, guid1));
-    if (it != unitSightCache.end()) {
-        LARGE_INTEGER delta = {};
-        delta.QuadPart = now.QuadPart - it->second.first.QuadPart;
-
-        if (delta.QuadPart < cacheTTL.QuadPart) {
-            return it->second.second;
-        }
+    int result = 0;
+    if (unitSightCache.find(make_pair(guid0, guid1), result) == false) {
+        result = vanilla1121_unitInLineOfSight(unit0, unit1);
+        unitSightCache.store(make_pair(guid0, guid1), result);
+        unitSightCache.store(make_pair(guid1, guid0), result);
     }
-
-    int result = vanilla1121_unitInLineOfSight(unit0, unit1);
-
-    QueryPerformanceCounter(&now);
-    now.QuadPart += cacheDither().QuadPart;
-    unitSightCache[make_pair(guid0, guid1)] = make_pair(now, result);
-    unitSightCache[make_pair(guid1, guid0)] = make_pair(now, result);
-
-    unitCacheHousekeeping();
-
     return result;
 }
 
