@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_DISABLE_IN_SOURCE_BUILD ON)
 
-project(UnitXP_SP3 C CXX)
+project(UnitXP_SP3 C CXX RC)
 
 if (CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "64-bit unsupported. UnitXP_SP3 runs in the 1.12.1 client, which is 32-bit")
@@ -32,6 +32,7 @@ add_library(UnitXP_SP3 SHARED
         distanceBetween.cpp
         dllmain.cpp
         editCamera.cpp
+        embedded_addon.cpp
         edit_CWorld_Intersect.cpp
         FPScap.cpp
         gameQuit.cpp
@@ -59,6 +60,15 @@ add_library(UnitXP_SP3 SHARED
 target_include_directories(UnitXP_SP3 SYSTEM PRIVATE external/mingw-directx-headers)
 target_compile_definitions(UnitXP_SP3 PRIVATE WIN32_LEAN_AND_MEAN WINBOOL=BOOL)
 target_link_libraries(UnitXP_SP3 PRIVATE minhook)
+
+# The UnitXP_SP3_Addon addon (embed/UnitXP_SP3_Addon) goes into the DLL as RCDATA resources, which
+# embedded_addon.cpp serves to the client in place of any copy in Interface\AddOns.
+include("${CMAKE_SOURCE_DIR}/cmake/embed_addon.cmake")
+embed_addon(
+        TARGET UnitXP_SP3
+        ADDON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/embed/UnitXP_SP3_Addon"
+        RESOURCE_ID 101
+        OUT_DIR "${CMAKE_BINARY_DIR}/generated")
 
 # /O2 was seen to crash the game; MinHook's own MSVC projects build their release with /O1 too.
 # /Zi and /DEBUG write a PDB even in Release so shipped crashes can be symbolicated; /DEBUG turns

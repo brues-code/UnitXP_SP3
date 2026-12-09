@@ -27,14 +27,6 @@ jobs:
           cmake --workflow --preset release
           cmake --install build --config Release
 
-      - name: Bundle the addon
-        # The release ships the .dll and its settings UI together. The addon vendors its own libs, so a
-        # plain checkout is the full package; strip its repository metadata only.
-        shell: bash
-        run: |
-          git clone --depth 1 https://github.com/brues-code/UnitXP_SP3_Addon artifact/UnitXP_SP3_Addon
-          rm -rf artifact/UnitXP_SP3_Addon/.git artifact/UnitXP_SP3_Addon/.github artifact/UnitXP_SP3_Addon/README.md
-
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -50,6 +42,7 @@ jobs:
       contents: write
 
     steps:
+      # the DLL carries the addon, so the release is the build's files alone
       - uses: actions/download-artifact@v4
         with:
           name: UnitXP_SP3
