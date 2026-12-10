@@ -32,7 +32,6 @@ bool cameraPinHeight = false;
 static const float keepDistanceFromWall = 0.2f;
 static C3Vector cameraOriginalPosition = {};
 static C3Vector cameraTranslatedPosition = {};
-static C3Vector cameraOriginalForwardVector = {};
 static C3Vector cameraRotatedForwardVector = {};
 
 static C3Vector lastCameraTranslatedPosition = {};
@@ -47,20 +46,6 @@ static LARGE_INTEGER cameraCollisionRefreshInterval = {};
 void editCamera_init() {
     lastCameraCollisionTime.QuadPart = 0;
     cameraCollisionRefreshInterval.QuadPart = getPerformanceCounterFrequency().QuadPart / 60;
-}
-
-C3Vector editCamera_originalPosition() {
-    if (cameraOriginalPosition.x == 0.0f && cameraOriginalPosition.y == 0.0f && cameraOriginalPosition.z == 0.0f) {
-        return vanilla1121_getCameraPosition(vanilla1121_getCamera());
-    }
-    return cameraOriginalPosition;
-}
-
-C3Vector editCamera_originalForword() {
-    if (cameraOriginalForwardVector.x == 0.0f && cameraOriginalForwardVector.y == 0.0f && cameraOriginalForwardVector.z == 0.0f) {
-        return vanilla1121_getCameraForwardVector(vanilla1121_getCamera());
-    }
-    return cameraOriginalForwardVector;
 }
 
 C3Vector editCamera_translatedPosition() {
@@ -105,61 +90,33 @@ static float cameraUnitEyeHeight(const uint32_t camera) {
     return result;
 }
 
-static void cameraFollowPosition(const uint32_t camera, const C3Vector& targetPosition) {
-    C3Vector cameraPosition = vanilla1121_getCameraPosition(camera);
-
-    // Fundamental method of calculating look-at matrix is from https://medium.com/@carmencincotti/lets-look-at-magic-lookat-matrices-c77e53ebdf78
-    // However the WoW internal data structures are not the same.
-
-    C3Vector vecForward = {};
-    vecForward.x = -(cameraPosition.x - targetPosition.x);
-    vecForward.y = -(cameraPosition.y - targetPosition.y);
-    vecForward.z = -(cameraPosition.z - targetPosition.z);
-    if (vectorAlmostZero(vecForward)) {
+// Points the camera along forward and keeps it level: its right axis stays horizontal, and its up axis is square to both
+static void setCameraForward(const uint32_t camera, C3Vector forward) {
+    if (vectorAlmostZero(forward)) {
         return;
     }
-    vectorNormalize(vecForward);
-    
+    vectorNormalize(forward);
 
-    C3Vector vecTemp = {};
-    vecTemp.x = 0.0f;
-    vecTemp.y = 0.0f;
-    vecTemp.z = 1.0f;
+    // The basis follows https://medium.com/@carmencincotti/lets-look-at-magic-lookat-matrices-c77e53ebdf78, in the
+    // client's axes
+    C3Vector right = vectorCrossProduct({ 0.0f, 0.0f, 1.0f }, forward);
+    vectorNormalize(right);
+    C3Vector up = vectorCrossProduct(forward, right);
+    vectorNormalize(up);
 
-    C3Vector vecRight = vectorCrossProduct(vecTemp, vecForward);
-    vectorNormalize(vecRight);
+    vanilla1121_setCameraForwardVector(camera, forward);
+    vanilla1121_setCameraRightVector(camera, right);
+    vanilla1121_setCameraUpVector(camera, up);
+}
 
-    C3Vector vecUp = vectorCrossProduct(vecForward, vecRight);
-    vectorNormalize(vecUp);
-
-    vanilla1121_setCameraForwardVector(camera, vecForward);
-    vanilla1121_setCameraRightVector(camera, vecRight);
-    vanilla1121_setCameraUpVector(camera, vecUp);
+static void cameraFollowPosition(const uint32_t camera, const C3Vector& targetPosition) {
+    setCameraForward(camera, vectorSubtract(targetPosition, vanilla1121_getCameraPosition(camera)));
 }
 
 static void cameraAddPitch(uint32_t camera, float delta) {
-    C3Vector vecForward = vanilla1121_getCameraForwardVector(camera);
-    vecForward.z += delta;
-
-    if (vectorAlmostZero(vecForward)) {
-        return;
-    }
-    vectorNormalize(vecForward);
-
-    C3Vector vecTemp = {};
-    vecTemp.x = 0.0f;
-    vecTemp.y = 0.0f;
-    vecTemp.z = 1.0f;
-
-    C3Vector vecRight = vectorCrossProduct(vecTemp, vecForward);
-    vectorNormalize(vecRight);
-
-    C3Vector vecUp = vectorCrossProduct(vecForward, vecRight);
-    vectorNormalize(vecUp);
-
-    vanilla1121_setCameraForwardVector(camera, vecForward);
-    vanilla1121_setCameraRightVector(camera, vecRight);
-    vanilla1121_setCameraUpVector(camera, vecUp);
+    C3Vector forward = vanilla1121_getCameraForwardVector(camera);
+    forward.z += delta;
+    setCameraForward(camera, forward);
 }
 
 static C3Vector cameraTranslate(const uint32_t camera, float horizontalDelta, float verticalDelta) {
@@ -273,7 +230,6 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
 
     if (camera > 0 && (camera & 1) == 0) {
         cameraOriginalPosition = vanilla1121_getCameraPosition(camera);
-        cameraOriginalForwardVector = vanilla1121_getCameraForwardVector(camera);
 
         uint32_t u = vanilla1121_unitObject(vanilla1121_getCameraLookingAtGUID(camera));
         if (u != 0) {
