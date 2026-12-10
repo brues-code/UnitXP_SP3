@@ -53,61 +53,61 @@ static IDirect3DTexture9* rankBadgeTexture(uint32_t rank) {
     return *reinterpret_cast<IDirect3DTexture9**>(gxTex + 0x48);
 }
 
-worldText::Floating::Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, uint32_t rankBadge) {
-    m_text = std::move(text);
-    m_rankBadge = rankBadge;
-    m_stickToGUID = stickToGUID;
-    m_playerGUID = vanilla1121_playerGUID();
-    m_serif = serif;
-    m_r = r;
-    m_g = g;
-    m_b = b;
-    m_a = a;
-    m_alpha = 1.0;
-    m_direction = direction;
-    m_instanceCount++;
-    m_arcTowardsRight = m_instanceCount % 2 == 0 ? 1 : -1;
+// A sprite transform that scales by scale and then moves by (x, y)
+static D3DMATRIX scaleAndMove(float scale, float x, float y) {
+    D3DMATRIX transform = {};
+    transform._11 = scale;
+    transform._22 = scale;
+    transform._33 = 1.0f;
+    transform._44 = 1.0f;
+    transform._41 = x;
+    transform._42 = y;
+    return transform;
+}
 
+worldText::Text::Text(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, double totalTime, double fadeOutTime, ID3DXFont* measureFont)
+    : m_text(std::move(text)), m_stickToGUID(stickToGUID), m_playerGUID(vanilla1121_playerGUID()), m_r(r), m_g(g), m_b(b), m_a(a),
+    m_alpha(1.0), m_sprite(NULL), m_totalTime(totalTime), m_fadeOutTime(fadeOutTime) {
     QueryPerformanceCounter(&m_startTime);
+    m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
 
     SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = font->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
+    m_height = measureFont->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
     m_width = m_rect.right;
 
-    m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
-    m_totalTime = 1.9;
-    m_fadeOutTime = 1.3;
-    m_shadowWeight = 2;
+    const RECT window = vanilla1121_gameClientRect();
+    m_screenScale = (window.bottom - window.top) / 768.0 / interfaceScale();
+    m_nameplatesOffset = nameplateHeight * m_screenScale;
 
-    const float uiScale = interfaceScale();
-
-    RECT winSize = vanilla1121_gameClientRect();
-
-    m_arcRadius = 150.0 / 768.0 / uiScale * (winSize.bottom - winSize.top);
-    m_nameplatesOffset = nameplateHeight / 768.0f / uiScale * (winSize.bottom - winSize.top);
-
-    m_floatingDistance = static_cast<int>((609.0 - 384.0) / 768.0 / uiScale * (winSize.bottom - winSize.top));
-    m_floatingDistance /= 2;
+    // Half the client's, and half as far again over the player
+    m_floatingDistance = static_cast<int>((609.0 - 384.0) * m_screenScale) / 2;
     if (m_playerGUID == m_stickToGUID) {
         m_floatingDistance = static_cast<int>(m_floatingDistance * 1.5);
     }
-
-    update(font, sprite);
 }
 
-// The screen point a text over a unit hangs from: over the unit's head, capped at 4 yards, and lifted by
-// the nameplate offset scaled by how much farther from the camera the unit is than the player; over the player,
-// at 1/selfHeightDivisor of its height. Returns the unit, or 0 when it is gone or the point is off the screen.
-static uint32_t textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double nameplatesOffset, float selfHeightDivisor, C3Vector& screen) {
-    const uint32_t stickTo = vanilla1121_unitObject(stickToGUID);
+bool worldText::Text::ended(const LARGE_INTEGER& now) const {
+    return now.QuadPart - m_startTime.QuadPart > m_totalTime * getPerformanceCounterFrequency().QuadPart;
+}
+
+double worldText::Text::frames(const LARGE_INTEGER& now) const {
+    return static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart);
+}
+
+double worldText::Text::seconds(const LARGE_INTEGER& now) const {
+    return static_cast<double>(now.QuadPart - m_startTime.QuadPart) / getPerformanceCounterFrequency().QuadPart;
+}
+
+uint32_t worldText::Text::anchor(float selfHeightDivisor, C3Vector& screen) const {
+    const uint32_t stickTo = vanilla1121_unitObject(m_stickToGUID);
     if (stickTo == 0) {
         return 0;
     }
 
     const C3Vector feet = vanilla1121_unitPosition(stickTo);
     C3Vector pos = feet;
-    float h = vanilla1121_unitCollisionBoxHeight(stickTo);
-    if (stickToGUID != playerGUID) {
+    const float h = vanilla1121_unitCollisionBoxHeight(stickTo);
+    if (m_stickToGUID != m_playerGUID) {
         pos.z += std::fmin(4.0f, h);
     }
     else {
@@ -119,12 +119,43 @@ static uint32_t textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double nam
         return 0;
     }
 
-    if (stickToGUID != playerGUID) {
-        C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
-        C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(playerGUID));
-        screen.y -= static_cast<float>(nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, feet));
+    if (m_stickToGUID != m_playerGUID) {
+        const C3Vector camPos = vanilla1121_getCameraPosition(vanilla1121_getCamera());
+        const C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(m_playerGUID));
+        screen.y -= static_cast<float>(m_nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, feet));
     }
     return stickTo;
+}
+
+void worldText::Text::place(const C3Vector& anchor, int dx, int dy) {
+    const int x = static_cast<int>(anchor.x) + dx;
+    const int y = static_cast<int>(anchor.y) + dy;
+    SetRect(&m_rect, x - m_width / 2, y - m_height, x + m_width / 2, y);
+}
+
+void worldText::Text::drawWithShadow(ID3DXFont* font, DWORD format) {
+    const int shadowWeight = 2;
+    RECT shadow = m_rect;
+    if (m_playerGUID == m_stickToGUID) {
+        OffsetRect(&shadow, shadowWeight, shadowWeight);
+    }
+    else {
+        OffsetRect(&shadow, 2 * shadowWeight, -shadowWeight);
+    }
+    font->DrawTextW(m_sprite, m_text.c_str(), -1, &shadow, format, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
+    font->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, format, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+}
+
+worldText::Floating::Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, uint32_t rankBadge)
+    : Text(std::move(text), stickToGUID, r, g, b, a, 1.9, 1.3, font) {
+    m_serif = serif;
+    m_rankBadge = rankBadge;
+    m_direction = direction;
+    m_instanceCount++;
+    m_arcTowardsRight = m_instanceCount % 2 == 0 ? 1 : -1;
+    m_arcRadius = 150.0 * m_screenScale;
+
+    update(font, sprite);
 }
 
 int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite) {
@@ -133,51 +164,33 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite) {
 
     LARGE_INTEGER now = {};
     QueryPerformanceCounter(&now);
-
-    if (now.QuadPart - m_startTime.QuadPart > m_totalTime * getPerformanceCounterFrequency().QuadPart) {
+    if (ended(now)) {
         return -1;
     }
 
     C3Vector p = {};
-    const uint32_t unit = textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 5.0f, p);
+    const uint32_t unit = anchor(5.0f, p);
     if (unit == 0) {
         return 0;
     }
 
-    double elapsed = static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart);
-    double totalFrameCount = m_totalTime * animationFPS;
-    double step = elapsed / totalFrameCount;
-
+    const double elapsed = frames(now);
+    const double totalFrameCount = m_totalTime * animationFPS;
+    const double step = elapsed / totalFrameCount;
 
     switch (m_direction) {
     case down:
-    {
-        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2, static_cast<int>(p.y) - m_height + static_cast<int>(step * m_floatingDistance), static_cast<int>(p.x) + m_width / 2, static_cast<int>(p.y) + static_cast<int>(step * m_floatingDistance));
+        place(p, 0, static_cast<int>(step * m_floatingDistance));
         break;
-    }
     case arc:
-    {
-
-        int arcX = static_cast<int>(m_arcTowardsRight * (m_arcRadius * cos(M_PI_2 * step) - m_arcRadius));
-        int arcY = static_cast<int>(m_arcRadius * sin(M_PI_2 * step));
-
-        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2 + arcX, static_cast<int>(p.y) - m_height - arcY, static_cast<int>(p.x) + m_width / 2 + arcX, static_cast<int>(p.y) - arcY);
+        place(p, static_cast<int>(m_arcTowardsRight * (m_arcRadius * cos(M_PI_2 * step) - m_arcRadius)), -static_cast<int>(m_arcRadius * sin(M_PI_2 * step)));
         break;
-    }
     default:
-    {
-        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2, static_cast<int>(p.y) - m_height - static_cast<int>(step * m_floatingDistance), static_cast<int>(p.x) + m_width / 2, static_cast<int>(p.y) - static_cast<int>(step * m_floatingDistance));
-    }
+        place(p, 0, -static_cast<int>(step * m_floatingDistance));
     }
 
-    double fadeOut = m_fadeOutTime * animationFPS;
-    if (elapsed > fadeOut) {
-        m_alpha = 1.0 - (elapsed - fadeOut) / (totalFrameCount - fadeOut);
-        m_alpha = std::fmax(0.0, m_alpha);
-    }
-    else {
-        m_alpha = 1.0;
-    }
+    const double fadeOut = m_fadeOutTime * animationFPS;
+    m_alpha = elapsed > fadeOut ? std::fmax(0.0, 1.0 - (elapsed - fadeOut) / (totalFrameCount - fadeOut)) : 1.0;
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
     if (0 >= camera_inSight(unit)) {
@@ -188,43 +201,18 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite) {
 }
 
 void worldText::Floating::draw() {
-    RECT shadowRect = {};
-    CopyRect(&shadowRect, &m_rect);
-    shadowRect.left += m_shadowWeight;
-    shadowRect.right += m_shadowWeight;
-
-    if (m_playerGUID == m_stickToGUID) {
-        shadowRect.top += m_shadowWeight;
-        shadowRect.bottom += m_shadowWeight;
-    }
-    else {
-        shadowRect.left += m_shadowWeight;
-        shadowRect.right += m_shadowWeight;
-        shadowRect.top -= m_shadowWeight;
-        shadowRect.bottom -= m_shadowWeight;
-    }
-
-    m_font->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_font->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, DT_LEFT, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+    drawWithShadow(m_font, DT_LEFT);
 
     // The badge, as tall as the text and a quarter of that left of it
     IDirect3DTexture9* badge = rankBadgeTexture(m_rankBadge);
     D3DSURFACE_DESC desc = {};
     if (badge != NULL && SUCCEEDED(badge->GetLevelDesc(0, &desc)) && desc.Height > 0) {
         const float size = static_cast<float>(m_height);
-        const float scale = size / desc.Height;
-        D3DMATRIX transform = {};
-        transform._11 = scale;
-        transform._22 = scale;
-        transform._33 = 1.0f;
-        transform._44 = 1.0f;
-        transform._41 = m_rect.left - size * 1.25f;
-        transform._42 = static_cast<float>(m_rect.top);
+        const D3DMATRIX transform = scaleAndMove(size / desc.Height, m_rect.left - size * 1.25f, static_cast<float>(m_rect.top));
         m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&transform));
         m_sprite->Draw(badge, NULL, NULL, NULL, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), 255, 255, 255));
 
-        D3DMATRIX identity = {};
-        identity._11 = identity._22 = identity._33 = identity._44 = 1.0f;
+        const D3DMATRIX identity = scaleAndMove(1.0f, 0.0f, 0.0f);
         m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&identity));
     }
 }
@@ -233,49 +221,14 @@ void worldText::Floating::fastForward(int ffDistance) {
     m_startTime.QuadPart -= static_cast<LONGLONG>((static_cast<double>(ffDistance) / static_cast<double>(m_floatingDistance)) * m_totalTime * animationFPS) * m_timingPrecision.QuadPart;
 }
 
-worldText::Crit::Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, const FontSet& fonts, ID3DXSprite* sprite) {
-    m_text = std::move(text);
-    m_stickToGUID = stickToGUID;
-    m_playerGUID = vanilla1121_playerGUID();
-    m_totalTime = 2.2;
-    m_fadeOutTime = 1.6;
-    m_r = r;
-    m_g = g;
-    m_b = b;
-    m_a = a;
-    m_alpha = 1.0;
+worldText::Crit::Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, const FontSet& fonts, ID3DXSprite* sprite)
+    : Text(std::move(text), stickToGUID, r, g, b, a, 2.2, 1.6, fonts.huge) {
     m_scale = 1.0;
-    m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
+    m_fontDraw = fonts.normal;
     m_drawFormat = DT_LEFT;
-    m_pushStartX = 0;
-    m_pushStartY = 0;
     m_pushEndX = 0;
     m_pushEndY = 0;
     m_pushStartTime = {};
-
-    QueryPerformanceCounter(&m_startTime);
-
-    SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = fonts.huge->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
-    m_width = m_rect.right;
-
-    m_shadowWeight = 2;
-    m_fontDraw = fonts.normal;
-
-    const float uiScale = interfaceScale();
-
-    RECT winSize = vanilla1121_gameClientRect();
-
-    m_nameplatesOffset = nameplateHeight / 768.0f / uiScale * (winSize.bottom - winSize.top);
-
-    // Original
-    m_floatingDistance = static_cast<int>((609.0 - 384.0) / 768.0 / uiScale * (winSize.bottom - winSize.top));
-
-    // Adjusted
-    m_floatingDistance /= 2;
-    if (m_playerGUID == m_stickToGUID) {
-        m_floatingDistance = static_cast<int>(m_floatingDistance * 1.5);
-    }
 
     update(fonts, sprite);
 }
@@ -286,13 +239,12 @@ int worldText::Crit::update(const FontSet& fonts, ID3DXSprite* sprite) {
 
     LARGE_INTEGER now = {};
     QueryPerformanceCounter(&now);
-
-    if (now.QuadPart - m_startTime.QuadPart > m_totalTime * getPerformanceCounterFrequency().QuadPart) {
+    if (ended(now)) {
         return -1;
     }
 
     C3Vector screenPos = {};
-    const uint32_t unit = textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 2.0f, screenPos);
+    const uint32_t unit = anchor(2.0f, screenPos);
     if (unit == 0) {
         return 0;
     }
@@ -300,28 +252,16 @@ int worldText::Crit::update(const FontSet& fonts, ID3DXSprite* sprite) {
     int offsetX = 0;
     int offsetY = 0;
     if (wowStyleCrit) {
-        popAnimation(static_cast<double>(now.QuadPart - m_startTime.QuadPart) / getPerformanceCounterFrequency().QuadPart, offsetY);
+        popAnimation(seconds(now), offsetY);
     }
     else {
-        classicAnimation(static_cast<double>((now.QuadPart - m_startTime.QuadPart) / m_timingPrecision.QuadPart), offsetX, offsetY);
+        classicAnimation(frames(now), offsetX, offsetY);
     }
 
-    // push animation
-    double push = 0.0;
-    {
-        double elapsed = static_cast<double>((now.QuadPart - m_pushStartTime.QuadPart) / m_timingPrecision.QuadPart);
-        double totalFrameCount = 0.3 * animationFPS;
-
-        push = std::fmin(1.0, elapsed / totalFrameCount);
-    }
-
-    offsetX += static_cast<int>(push * (m_pushEndX - m_pushStartX));
-    offsetY += static_cast<int>(push * (m_pushEndY - m_pushStartY));
-    SetRect(&m_rect,
-        static_cast<int>(screenPos.x) - m_width / 2 + offsetX,
-        static_cast<int>(screenPos.y) - m_height + offsetY,
-        static_cast<int>(screenPos.x) + m_width / 2 + offsetX,
-        static_cast<int>(screenPos.y) + offsetY);
+    // Pushed aside over 0.3 seconds
+    const double pushFrames = static_cast<double>((now.QuadPart - m_pushStartTime.QuadPart) / m_timingPrecision.QuadPart);
+    const double push = std::fmin(1.0, pushFrames / (0.3 * animationFPS));
+    place(screenPos, offsetX + static_cast<int>(push * m_pushEndX), offsetY + static_cast<int>(push * m_pushEndY));
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
     if (0 >= camera_inSight(unit)) {
@@ -417,32 +357,11 @@ void worldText::Crit::push(int toX, int toY) {
 }
 
 bool worldText::Crit::intersect(const RECT& rect) const {
-    RECT tmp = {};
-    if (IntersectRect(&tmp, &m_rect, &rect) != 0) {
-        return true;
-    }
-    else {
-        return false;
-    }
+    RECT overlap = {};
+    return IntersectRect(&overlap, &m_rect, &rect) != 0;
 }
 
 void worldText::Crit::draw() {
-    RECT shadowRect = {};
-    CopyRect(&shadowRect, &m_rect);
-    shadowRect.left += m_shadowWeight;
-    shadowRect.right += m_shadowWeight;
-
-    if (m_stickToGUID == m_playerGUID) {
-        shadowRect.top += m_shadowWeight;
-        shadowRect.bottom += m_shadowWeight;
-    }
-    else {
-        shadowRect.left += m_shadowWeight;
-        shadowRect.right += m_shadowWeight;
-        shadowRect.top -= m_shadowWeight;
-        shadowRect.bottom -= m_shadowWeight;
-    }
-
     // A wow-style crit draws with the huge font, made at critEndScale, and scales around its centre for the rest
     const double drawScale = m_fontDraw == m_fonts.huge ? m_scale / critEndScale : m_scale;
     const bool scaled = std::fabs(drawScale - 1.0) > 0.001;
@@ -452,18 +371,11 @@ void worldText::Crit::draw() {
         const float s = static_cast<float>(drawScale);
         const float cx = (m_rect.left + m_rect.right) / 2.0f;
         const float cy = (m_rect.top + m_rect.bottom) / 2.0f;
-        D3DMATRIX transform = {};
-        transform._11 = s;
-        transform._22 = s;
-        transform._33 = 1.0f;
-        transform._44 = 1.0f;
-        transform._41 = cx - s * cx;
-        transform._42 = cy - s * cy;
+        const D3DMATRIX transform = scaleAndMove(s, cx - s * cx, cy - s * cy);
         m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&transform));
     }
 
-    m_fontDraw->DrawTextW(m_sprite, m_text.c_str(), -1, &shadowRect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(200 * m_alpha), 0, 0, 0));
-    m_fontDraw->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, m_drawFormat, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
+    drawWithShadow(m_fontDraw, m_drawFormat);
 
     if (scaled) {
         m_sprite->SetTransform(&previous);

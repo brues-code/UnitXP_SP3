@@ -8,6 +8,7 @@
 #include <d3dx9.h>
 
 #include "performanceProfiling.h"
+#include "Vanilla1121_functions.h"
 
 namespace worldText {
     extern const int animationFPS;
@@ -32,7 +33,55 @@ namespace worldText {
         ID3DXFont* huge = NULL;
     };
 
-    class Floating {
+    // What a floating text and a crit share: the text and its colour, the unit it hangs over, its timing, and its
+    // place on the screen
+    class Text {
+    public:
+        // Where the text draws this frame
+        RECT m_rect;
+
+    protected:
+        // Measures the text with measureFont. It ends totalTime seconds after it starts, fading out from fadeOutTime.
+        Text(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, double totalTime, double fadeOutTime, ID3DXFont* measureFont);
+
+        // True once the text's time is up
+        bool ended(const LARGE_INTEGER& now) const;
+        // The time since the text started, in steps of the animation's frame rate
+        double frames(const LARGE_INTEGER& now) const;
+        double seconds(const LARGE_INTEGER& now) const;
+
+        // The screen point the text hangs from: over the unit's head, capped at 4 yards, and lifted by the nameplate
+        // offset scaled by how much farther from the camera the unit is than the player; over the player, at
+        // 1/selfHeightDivisor of its height. Returns the unit, or 0 when it is gone or the point is off the screen.
+        uint32_t anchor(float selfHeightDivisor, C3Vector& screen) const;
+        // Puts the text's bottom centre at the anchor, moved by (dx, dy)
+        void place(const C3Vector& anchor, int dx, int dy);
+        // Draws the text with its shadow, below and right of the player's own texts and above and right of a unit's
+        void drawWithShadow(ID3DXFont* font, DWORD format);
+
+        std::wstring m_text;
+        uint64_t m_stickToGUID;
+        uint64_t m_playerGUID;
+        int m_r;
+        int m_g;
+        int m_b;
+        int m_a;
+        // Additional alpha blending
+        double m_alpha;
+        ID3DXSprite* m_sprite;
+        LARGE_INTEGER m_startTime;
+        LARGE_INTEGER m_timingPrecision;
+        double m_totalTime;
+        double m_fadeOutTime;
+        int m_width;
+        int m_height;
+        // Screen pixels to one pixel of the client's 768-pixel-high interface
+        double m_screenScale;
+        double m_nameplatesOffset;
+        int m_floatingDistance;
+    };
+
+    class Floating : public Text {
     public:
         // rankBadge, 5 to 19, draws that PvP rank's badge left of the text, as the client's honor text does
         Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, uint32_t rankBadge = 0);
@@ -43,40 +92,19 @@ namespace worldText {
         void draw();
         void fastForward(int ffDistance);
 
-        RECT m_rect;
         bool m_serif;
     private:
-        std::wstring m_text;
-        uint64_t m_stickToGUID;
-        uint64_t m_playerGUID;
-        int m_r;
-        int m_g;
-        int m_b;
-        int m_a;
         ID3DXFont* m_font;
-        ID3DXSprite* m_sprite;
-        LARGE_INTEGER m_startTime;
-        int m_width;
-        int m_height;
-        LARGE_INTEGER m_timingPrecision;
-        double m_totalTime;
-        double m_fadeOutTime;
-        int m_floatingDistance;
-        int m_shadowWeight;
         double m_arcRadius;
         int m_arcTowardsRight;
-        double m_nameplatesOffset;
         FLOATING_DIRECTION m_direction;
         uint32_t m_rankBadge;
 
         // The default copy constructor won't increase this, but we don't need it anyway.
         static uint64_t m_instanceCount;
-
-        // Additional alpha blending
-        double m_alpha;
     };
 
-    class Crit {
+    class Crit : public Text {
     public:
         Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, const FontSet& fonts, ID3DXSprite* sprite);
 
@@ -86,47 +114,23 @@ namespace worldText {
 
         void draw();
         void push(int toX, int toY);
+        bool intersect(const RECT& rect) const;
 
+    private:
         // The ways a crit moves: each sets the font, format, alpha and scale and gives the offset from its anchor
         void classicAnimation(double frames, int& offsetX, int& offsetY);
         void popAnimation(double seconds, int& offsetY);
-        bool intersect(const RECT& rect) const;
 
-        RECT m_rect;
-    private:
-        std::wstring m_text;
-        uint64_t m_stickToGUID;
-        uint64_t m_playerGUID;
-        int m_r;
-        int m_g;
-        int m_b;
-        int m_a;
-
-        // Additional alpha blending
-        double m_alpha;
         // The draw scale, as a multiple of the big font's size
         double m_scale;
         FontSet m_fonts;
         ID3DXFont* m_fontDraw;
-        ID3DXSprite* m_sprite;
-        LARGE_INTEGER m_startTime;
-        LARGE_INTEGER m_timingPrecision;
-        double m_totalTime;
-        double m_fadeOutTime;
-        double m_nameplatesOffset;
-        int m_shadowWeight;
-        int m_floatingDistance;
-        int m_width;
-        int m_height;
         DWORD m_drawFormat;
-        int m_pushStartX;
-        int m_pushStartY;
         int m_pushEndX;
         int m_pushEndY;
         LARGE_INTEGER m_pushStartTime;
     };
 
-    // The crits over one unit: the newest in the centre, and up to six older ones pushed aside around it
     class CritsGroup {
     public:
         CritsGroup(uint64_t stickToGUID, const FontSet& fonts, ID3DXSprite* sprite, bool serif);
