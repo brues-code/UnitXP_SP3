@@ -85,381 +85,293 @@ static uint8_t colorByte(void* L, int index) {
     return n >= 0.0 && n < 256.0 ? static_cast<uint8_t>(n) : 255;
 }
 
+static bool hasNumber(void* L, int index) {
+    return lua_gettop(L) >= index && lua_isnumber(L, index);
+}
+
+static bool hasString(void* L, int index) {
+    return lua_gettop(L) >= index && lua_isstring(L, index);
+}
+
+// Sets a setting to the number at index; false when the call has no number there
+static bool setFromNumber(void* L, int index, const char* setting) {
+    if (hasNumber(L, index) == false) {
+        return false;
+    }
+    settings_set(setting, numberText(lua_tonumber(L, index)));
+    return true;
+}
+
+static int pushBoolean(void* L, bool value) {
+    lua_pushboolean(L, value);
+    return 1;
+}
+
+static int pushNumber(void* L, double value) {
+    lua_pushnumber(L, value);
+    return 1;
+}
+
+static int pushString(void* L, const string& value) {
+    lua_pushstring(L, value);
+    return 1;
+}
+
+static int pushNil(void* L) {
+    lua_pushnil(L);
+    return 1;
+}
+
+// A test's answer: true for 1, false for 0, nil for -1, an error
+static int pushTest(void* L, int result) {
+    return result < 0 ? pushNil(L) : pushBoolean(L, result != 0);
+}
+
+// A command answers with the number of values it pushed, or -1 when it does not take the call
+typedef int (*Command)(void* L);
+typedef unordered_map<string, Command> Commands;
+
+// Runs the command a table has for the string at index; -1 when it has none
+static int dispatch(const Commands& commands, void* L, int index) {
+    auto command = commands.find(lua_tostring(L, index));
+    return command != commands.end() ? command->second(L) : -1;
+}
+
+// UnitXP("target", ...): whether it found a target, for the ones that look for one
+static const Commands targetCommands = {
+    { "nearestEnemy", [](void* L) { return pushBoolean(L, targetNearestEnemy(FLT_MAX)); } },
+    { "nextEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectNext)); } },
+    { "previousEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectPrevious)); } },
+    { "nextEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectNext)); } },
+    { "previousEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectPrevious)); } },
+    // The marks to cycle through may follow, such as "8712"; every mark otherwise
+    { "nextMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectNextMark, hasString(L, 3) ? lua_tostring(L, 3) : "")); } },
+    { "previousMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectPreviousMark, hasString(L, 3) ? lua_tostring(L, 3) : "")); } },
+    // A range in yards may follow; the far range otherwise
+    { "farthestInCombat", [](void* L) {
+        const double range = hasNumber(L, 3) ? lua_tonumber(L, 3) : 0.0;
+        return pushBoolean(L, targetFarthestInCombatEnemy(range > 0.0 && range < FLT_MAX ? static_cast<float>(range) : targetingFarRange));
+    } },
+    { "mostHP", [](void* L) { return pushBoolean(L, targetEnemyWithMostHP(targetingFarRange)); } },
+    { "worldBoss", [](void* L) { return pushBoolean(L, targetWorldBoss(FLT_MAX)); } },
+    { "rangeCone", [](void* L) {
+        setFromNumber(L, 3, "UXP_TargetRangeCone");
+        return pushNumber(L, targetingRangeCone);
+    } },
+    { "farRange", [](void* L) {
+        setFromNumber(L, 3, "UXP_TargetFarRange");
+        return pushNumber(L, targetingFarRange);
+    } },
+    { "disableInCombatFilter", [](void* L) {
+        settings_set("UXP_TargetInCombatFilter", "0");
+        return pushBoolean(L, targetingInCombatFilter);
+    } },
+    { "enableInCombatFilter", [](void* L) {
+        settings_set("UXP_TargetInCombatFilter", "1");
+        return pushBoolean(L, targetingInCombatFilter);
+    } },
+};
+
+// UnitXP("combatTextSP3", ...): each answers its setting, and the command adds whether the combat text can draw
+static const Commands combatTextCommands = {
+    { "enable", [](void* L) {
+        settings_set("UXP_CombatText", "1");
+        return pushBoolean(L, scene_useXP3combatText);
+    } },
+    { "disable", [](void* L) {
+        settings_set("UXP_CombatText", "0");
+        return pushBoolean(L, scene_useXP3combatText);
+    } },
+    { "setFontSize", [](void* L) { return setFromNumber(L, 3, "UXP_CombatTextFontSize") ? pushNumber(L, scene_fontSize) : -1; } },
+    { "setNameplateHeight", [](void* L) { return setFromNumber(L, 3, "UXP_CombatTextHeight") ? pushNumber(L, worldText::nameplateHeight) : -1; } },
+    { "setFontName", [](void* L) {
+        if (hasString(L, 3) == false) {
+            return -1;
+        }
+        settings_set("UXP_CombatTextFont", lua_tostring(L, 3));
+        return pushString(L, scene_userSelectedFontName);
+    } },
+    // Crits pop like the stock client's ("wow") or fade in and shake ("classic")
+    { "setCritStyle", [](void* L) {
+        if (hasString(L, 3) == false) {
+            return -1;
+        }
+        settings_set("UXP_WowStyleCrit", lua_tostring(L, 3) == "wow" ? "1" : "0");
+        return pushString(L, worldText::wowStyleCrit ? "wow" : "classic");
+    } },
+    // How big a wow-style crit grows, in percent of the big font's size, 100 to 500
+    { "setCritPeakScale", [](void* L) { return setFromNumber(L, 3, "UXP_CritPeakScale") ? pushNumber(L, worldText::critPeakScale * 100.0) : -1; } },
+    // The size a wow-style crit settles at, in percent of the big font's size, 50 to 300
+    { "setCritEndScale", [](void* L) { return setFromNumber(L, 3, "UXP_CritEndScale") ? pushNumber(L, worldText::critEndScale * 100.0) : -1; } },
+    // How long a wow-style crit takes to grow, in milliseconds, 10 to 1000
+    { "setCritPopUpTime", [](void* L) { return setFromNumber(L, 3, "UXP_CritPopUpTime") ? pushNumber(L, worldText::critPopUpTime * 1000.0) : -1; } },
+    { "debugText", [](void* L) { return pushString(L, scene_debugText()); } },
+};
+
+// The commands other than the switches and the camera settings
+static const Commands commands = {
+    // UnitXP("addCombatText", kind, text, r, g, b): a crit, or a small text that floats "downward", in an "arc" or up
+    { "addCombatText", [](void* L) {
+        if (lua_gettop(L) < 6) {
+            return -1;
+        }
+        const string kind = lua_tostring(L, 2);
+        const string text = lua_tostring(L, 3);
+        const uint8_t r = colorByte(L, 4);
+        const uint8_t g = colorByte(L, 5);
+        const uint8_t b = colorByte(L, 6);
+        if (kind == "crit") {
+            scene_addCritText(text, r, g, b, 255);
+        }
+        else {
+            scene_addSmallFloatingText(text, r, g, b, 255, kind == "downward" ? worldText::down : kind == "arc" ? worldText::arc : worldText::up);
+        }
+        return pushBoolean(L, scene_isEnabled);
+    } },
+    { "inSight", [](void* L) { return lua_gettop(L) < 3 ? -1 : pushTest(L, UnitXP_inSight(lua_tostring(L, 2), lua_tostring(L, 3))); } },
+    // Measured as ranged spells measure unless a meter follows; nil when a unit is missing
+    { "distanceBetween", [](void* L) {
+        if (lua_gettop(L) < 3) {
+            return -1;
+        }
+        static const unordered_map<string, distanceMeters> meters = {
+            { "meleeAutoAttack", METER_MELEE_AUTOATTACK },
+            { "AoE", METER_AOE },
+            { "chains", METER_CHAINS },
+            { "Gaussian", METER_GAUSSIAN },
+        };
+        auto meter = meters.find(lua_gettop(L) >= 4 ? lua_tostring(L, 4) : "");
+        const float distance = UnitXP_distanceBetween(lua_tostring(L, 2), lua_tostring(L, 3), meter != meters.end() ? meter->second : METER_RANGED);
+        return distance >= 0 ? pushNumber(L, distance) : pushNil(L);
+    } },
+    { "behind", [](void* L) { return lua_gettop(L) < 3 ? -1 : pushTest(L, UnitXP_behind(lua_tostring(L, 2), lua_tostring(L, 3))); } },
+    { "behindThreshold", [](void* L) {
+        if (lua_tostring(L, 2) == "set") {
+            setFromNumber(L, 3, "UXP_BehindThreshold");
+        }
+        return pushNumber(L, behind_threshold);
+    } },
+    { "target", [](void* L) {
+        const int results = dispatch(targetCommands, L, 2);
+        return results >= 0 ? results : pushNil(L);
+    } },
+    { "timer", [](void* L) {
+        const string subcmd = lua_tostring(L, 2);
+        if (subcmd == "arm" && hasNumber(L, 3) && hasNumber(L, 4) && hasString(L, 5)) {
+            return pushNumber(L, timer_arm(static_cast<uint32_t>(lua_tonumber(L, 3)), lua_tostring(L, 5), static_cast<uint32_t>(lua_tonumber(L, 4))));
+        }
+        if (subcmd == "disarm" && hasNumber(L, 3)) {
+            return pushBoolean(L, timer_disarm(static_cast<uint32_t>(lua_tonumber(L, 3))));
+        }
+        if (subcmd == "size") {
+            return pushNumber(L, static_cast<double>(timer_count()));
+        }
+        return pushNil(L);
+    } },
+    { "notify", [](void* L) {
+        const string subcmd = lua_tostring(L, 2);
+        if (subcmd == "taskbarIcon") {
+            flashTaskbarIcon();
+            return pushBoolean(L, true);
+        }
+        if (subcmd == "systemSound" && lua_gettop(L) >= 3) {
+            return pushBoolean(L, playSystemSound(lua_tostring(L, 3)));
+        }
+        return pushNil(L);
+    } },
+    { "debug", [](void* L) { return lua_tostring(L, 2) == "breakpoint" ? pushNumber(L, LuaDebug_breakpoint()) : -1; } },
+    { "FPScap", [](void* L) {
+        setFromNumber(L, 2, "UXP_FPSCap");
+        return pushNumber(L, fpsCapForeground);
+    } },
+    { "backgroundFPScap", [](void* L) {
+        setFromNumber(L, 2, "UXP_BackgroundFPSCap");
+        return pushNumber(L, fpsCapBackground);
+    } },
+    { "nop", [](void* L) { return pushBoolean(L, true); } },
+    { "version", [](void* L) {
+        const string subcmd = lua_tostring(L, 2);
+        if (subcmd == "coffTimeDateStamp") {
+            return pushNumber(L, coffTimeDateStamp());
+        }
+        // The release tag this DLL was built from (CMakeLists.txt), or "dev"
+        if (subcmd == "tag") {
+            return pushString(L, UNITXP_VERSION_TAG);
+        }
+        return -1;
+    } },
+    // "enable" and "disable" switch always-clear weather on and off for every type; the others let one type through or
+    // turn it away. Each answers whether rain, snow and sandstorm are let through.
+    { "weatherAlwaysClear", [](void* L) {
+        const string subcmd = lua_tostring(L, 2);
+        if (subcmd == "enable" || subcmd == "disable") {
+            const char* clear = subcmd == "enable" ? "1" : "0";
+            settings_set("UXP_WeatherNoRain", clear);
+            settings_set("UXP_WeatherNoSnow", clear);
+            settings_set("UXP_WeatherNoSandstorm", clear);
+        }
+        else if (subcmd == "enableRain" || subcmd == "disableRain") {
+            settings_set("UXP_WeatherNoRain", subcmd == "disableRain" ? "1" : "0");
+        }
+        else if (subcmd == "enableSnow" || subcmd == "disableSnow") {
+            settings_set("UXP_WeatherNoSnow", subcmd == "disableSnow" ? "1" : "0");
+        }
+        else if (subcmd == "enableSandstorm" || subcmd == "disableSandstorm") {
+            settings_set("UXP_WeatherNoSandstorm", subcmd == "disableSandstorm" ? "1" : "0");
+        }
+        lua_pushboolean(L, !weather_noRain);
+        lua_pushboolean(L, !weather_noSnow);
+        lua_pushboolean(L, !weather_noSandstorm);
+        return 3;
+    } },
+    { "combatTextSP3", [](void* L) {
+        const int results = dispatch(combatTextCommands, L, 2);
+        if (results < 0) {
+            return pushNil(L);
+        }
+        lua_pushboolean(L, scene_isEnabled);
+        return results + 1;
+    } },
+    // The profile's text, before "reset" clears it
+    { "performanceProfile", [](void* L) {
+        pushString(L, perfSummary());
+        if (lua_tostring(L, 2) == "reset") {
+            perfReset();
+        }
+        return 1;
+    } },
+    { "gameLocale", [](void* L) { return pushNumber(L, vanilla1121_gameLocale()); } },
+    { "screenshot", [](void* L) {
+        settings_set("UXP_PerfectScreenshot", lua_tostring(L, 2) == "perfect" ? "1" : "0");
+        return pushNumber(L, screenshot_filetype);
+    } },
+};
+
 static int __fastcall detoured_UnitXP(void* L) {
     if (lua_gettop(L) >= 2) {
-        string cmd{ lua_tostring(L, 1) };
+        const string cmd = lua_tostring(L, 1);
 
         auto sw = switches.find(cmd);
         if (sw != switches.end()) {
-            string subcmd{ lua_tostring(L, 2) };
+            const string subcmd = lua_tostring(L, 2);
             if (subcmd == "enable" || subcmd == "disable") {
                 settings_set(sw->second.setting, subcmd == "enable" ? "1" : "0");
             }
-            lua_pushboolean(L, *sw->second.value);
-            return 1;
+            return pushBoolean(L, *sw->second.value);
         }
 
         auto camera = cameraSettings.find(cmd);
         if (camera != cameraSettings.end()) {
-            if (string{ lua_tostring(L, 2) } == "set" && lua_isnumber(L, 3)) {
+            if (lua_tostring(L, 2) == "set" && hasNumber(L, 3)) {
                 const double value = lua_tonumber(L, 3);
                 settings_set(camera->second.setting, numberText(value < camera->second.min ? camera->second.min : value > camera->second.max ? camera->second.max : value));
             }
-            lua_pushnumber(L, *camera->second.value);
-            return 1;
+            return pushNumber(L, *camera->second.value);
         }
 
-
-        if (cmd == "addCombatText" && lua_gettop(L) >= 6) {
-            std::string type{ lua_tostring(L,2) };
-            std::string text{ lua_tostring(L,3) };
-
-            const uint8_t r = colorByte(L, 4);
-            const uint8_t g = colorByte(L, 5);
-            const uint8_t b = colorByte(L, 6);
-
-            if (type == "crit") {
-                scene_addCritText(text, r, g, b, 255);
-            }
-            else if (type == "downward") {
-                scene_addSmallFloatingText(text, r, g, b, 255, worldText::down);
-            }
-            else if (type == "arc") {
-                scene_addSmallFloatingText(text, r, g, b, 255, worldText::arc);
-            }
-            else {
-                scene_addSmallFloatingText(text, r, g, b, 255, worldText::up);
-            }
-            lua_pushboolean(L, scene_isEnabled);
-            return 1;
-        }
-        else if (cmd == "inSight" && lua_gettop(L) >= 3) {
-            int result = UnitXP_inSight(lua_tostring(L, 2), lua_tostring(L, 3));
-            if (result >= 0) {
-                lua_pushboolean(L, result);
-                return 1;
-            }
-            else {
-                lua_pushnil(L);
-                return 1;
-            }
-        }
-        else if (cmd == "distanceBetween" && lua_gettop(L) >= 3) {
-            distanceMeters meter = METER_RANGED; // While in-DLL we default to METER_GAUSSIAN, for Lua we default to METER_RANGED
-            if (lua_gettop(L) >= 4) {
-                string meterName{ lua_tostring(L, 4) };
-                if (meterName == "meleeAutoAttack") {
-                    meter = METER_MELEE_AUTOATTACK;
-                }
-                else if (meterName == "AoE") {
-                    meter = METER_AOE;
-                }
-                else if (meterName == "chains") {
-                    meter = METER_CHAINS;
-                }
-                else if (meterName == "Gaussian") {
-                    meter = METER_GAUSSIAN;
-                }
-            }
-
-            float result = UnitXP_distanceBetween(lua_tostring(L, 2), lua_tostring(L, 3), meter);
-            if (result >= 0) {
-                lua_pushnumber(L, result);
-                return 1;
-            }
-            else {
-                lua_pushnil(L);
-                return 1;
-            }
-        }
-        else if (cmd == "behind" && lua_gettop(L) >= 3) {
-            int result = UnitXP_behind(lua_tostring(L, 2), lua_tostring(L, 3));
-            if (result >= 0) {
-                lua_pushboolean(L, result);
-                return 1;
-            }
-            else {
-                lua_pushnil(L);
-                return 1;
-            }
-        }
-        else if (cmd == "target") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "nearestEnemy") {
-                lua_pushboolean(L, targetNearestEnemy(FLT_MAX));
-                return 1;
-            }
-            if (subcmd == "nextEnemyConsideringDistance") {
-                lua_pushboolean(L, targetEnemyConsideringDistance(&selectNext));
-                return 1;
-            }
-            if (subcmd == "previousEnemyConsideringDistance") {
-                lua_pushboolean(L, targetEnemyConsideringDistance(&selectPrevious));
-                return 1;
-            }
-            if (subcmd == "nextEnemyInCycle") {
-                lua_pushboolean(L, targetEnemyInCycle(&selectNext));
-                return 1;
-            }
-            if (subcmd == "previousEnemyInCycle") {
-                lua_pushboolean(L, targetEnemyInCycle(&selectPrevious));
-                return 1;
-            }
-            if (subcmd == "nextMarkedEnemyInCycle") {
-                if (lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
-                    lua_pushboolean(L, targetMarkedEnemyInCycle(&selectNextMark, lua_tostring(L, 3)));
-                }
-                else {
-                    lua_pushboolean(L, targetMarkedEnemyInCycle(&selectNextMark, ""));
-                }
-                return 1;
-            }
-            if (subcmd == "previousMarkedEnemyInCycle") {
-                if (lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
-                    lua_pushboolean(L, targetMarkedEnemyInCycle(&selectPreviousMark, lua_tostring(L, 3)));
-                }
-                else {
-                    lua_pushboolean(L, targetMarkedEnemyInCycle(&selectPreviousMark, ""));
-                }
-                return 1;
-            }
-            // A range in yards may follow; the far range otherwise
-            if (subcmd == "farthestInCombat") {
-                float distanceLimit = targetingFarRange;
-                if (lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                    double n = lua_tonumber(L, 3);
-                    if (n > 0.0 && n < FLT_MAX) {
-                        distanceLimit = static_cast<float>(n);
-                    }
-                }
-                lua_pushboolean(L, targetFarthestInCombatEnemy(distanceLimit));
-                return 1;
-            }
-            if (subcmd == "mostHP") {
-                lua_pushboolean(L, targetEnemyWithMostHP(targetingFarRange));
-                return 1;
-            }
-            if (subcmd == "worldBoss") {
-                lua_pushboolean(L, targetWorldBoss(FLT_MAX));
-                return 1;
-            }
-            if (subcmd == "rangeCone") {
-                if (lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                    settings_set("UXP_TargetRangeCone", numberText(lua_tonumber(L, 3)));
-                }
-                lua_pushnumber(L, targetingRangeCone);
-                return 1;
-            }
-            if (subcmd == "farRange") {
-                if (lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                    settings_set("UXP_TargetFarRange", numberText(lua_tonumber(L, 3)));
-                }
-                lua_pushnumber(L, targetingFarRange);
-                return 1;
-            }
-            if (subcmd == "disableInCombatFilter") {
-                settings_set("UXP_TargetInCombatFilter", "0");
-                lua_pushboolean(L, targetingInCombatFilter);
-                return 1;
-            }
-            if (subcmd == "enableInCombatFilter") {
-                settings_set("UXP_TargetInCombatFilter", "1");
-                lua_pushboolean(L, targetingInCombatFilter);
-                return 1;
-            }
-            lua_pushnil(L);
-            return 1;
-        }
-        else if (cmd == "timer") {
-            string subcmd{ lua_tostring(L,2) };
-            if (subcmd == "arm" && lua_gettop(L) >= 5 && lua_isnumber(L, 3) && lua_isnumber(L, 4) && lua_isstring(L, 5)) {
-                lua_pushnumber(L, timer_arm(static_cast<uint32_t>(lua_tonumber(L, 3)), lua_tostring(L, 5), static_cast<uint32_t>(lua_tonumber(L, 4))));
-                return 1;
-            }
-            if (subcmd == "disarm" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                lua_pushboolean(L, timer_disarm(static_cast<uint32_t>(lua_tonumber(L, 3))));
-                return 1;
-            }
-            if (subcmd == "size") {
-                lua_pushnumber(L, static_cast<double>(timer_count()));
-                return 1;
-            }
-            lua_pushnil(L);
-            return 1;
-        }
-        else if (cmd == "notify") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "taskbarIcon") {
-                flashTaskbarIcon();
-                lua_pushboolean(L, true);
-                return 1;
-            }
-
-            if (subcmd == "systemSound" && lua_gettop(L) >= 3) {
-                string soundName{ lua_tostring(L, 3) };
-                lua_pushboolean(L, playSystemSound(soundName));
-                return 1;
-            }
-
-            lua_pushnil(L);
-            return 1;
-        }
-        else if (cmd == "debug") {
-            string subcmd{ lua_tostring(L,2) };
-            if (subcmd == "breakpoint") {
-                int result = LuaDebug_breakpoint();
-                lua_pushnumber(L, result);
-                return 1;
-            }
-        }
-        else if (cmd == "FPScap") {
-            if (lua_isnumber(L, 2)) {
-                settings_set("UXP_FPSCap", numberText(lua_tonumber(L, 2)));
-            }
-            lua_pushnumber(L, fpsCapForeground);
-            return 1;
-        }
-        else if (cmd == "backgroundFPScap") {
-            if (lua_isnumber(L, 2)) {
-                settings_set("UXP_BackgroundFPSCap", numberText(lua_tonumber(L, 2)));
-            }
-            lua_pushnumber(L, fpsCapBackground);
-            return 1;
-        }
-        else if (cmd == "nop") {
-            lua_pushboolean(L, true);
-            return 1;
-        }
-        else if (cmd == "version") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "coffTimeDateStamp") {
-                lua_pushnumber(L, coffTimeDateStamp());
-                return 1;
-            }
-            // The release tag this DLL was built from (CMakeLists.txt), or "dev"
-            if (subcmd == "tag") {
-                lua_pushstring(L, UNITXP_VERSION_TAG);
-                return 1;
-            }
-        }
-        else if (cmd == "weatherAlwaysClear") {
-            // "enable" and "disable" switch always-clear weather on and off for every type; the others let one type
-            // through or turn it away. Each returns whether rain, snow and sandstorm are let through.
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable" || subcmd == "disable") {
-                const char* clear = subcmd == "enable" ? "1" : "0";
-                settings_set("UXP_WeatherNoRain", clear);
-                settings_set("UXP_WeatherNoSnow", clear);
-                settings_set("UXP_WeatherNoSandstorm", clear);
-            }
-            else if (subcmd == "enableRain" || subcmd == "disableRain") {
-                settings_set("UXP_WeatherNoRain", subcmd == "disableRain" ? "1" : "0");
-            }
-            else if (subcmd == "enableSnow" || subcmd == "disableSnow") {
-                settings_set("UXP_WeatherNoSnow", subcmd == "disableSnow" ? "1" : "0");
-            }
-            else if (subcmd == "enableSandstorm" || subcmd == "disableSandstorm") {
-                settings_set("UXP_WeatherNoSandstorm", subcmd == "disableSandstorm" ? "1" : "0");
-            }
-            lua_pushboolean(L, !weather_noRain);
-            lua_pushboolean(L, !weather_noSnow);
-            lua_pushboolean(L, !weather_noSandstorm);
-            return 3;
-        }
-        else if (cmd == "combatTextSP3") {
-            string subcmd{ lua_tostring(L, 2) };
-            if (subcmd == "enable") {
-                settings_set("UXP_CombatText", "1");
-                lua_pushboolean(L, scene_useXP3combatText);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            if (subcmd == "disable") {
-                settings_set("UXP_CombatText", "0");
-                lua_pushboolean(L, scene_useXP3combatText);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            if (subcmd == "setFontSize" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                settings_set("UXP_CombatTextFontSize", numberText(lua_tonumber(L, 3)));
-                lua_pushnumber(L, scene_fontSize);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            if (subcmd == "setNameplateHeight" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                settings_set("UXP_CombatTextHeight", numberText(lua_tonumber(L, 3)));
-                lua_pushnumber(L, worldText::nameplateHeight);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            if (subcmd == "setFontName" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
-                settings_set("UXP_CombatTextFont", lua_tostring(L, 3));
-                lua_pushstring(L, scene_userSelectedFontName);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            // Crits pop like the stock client's ("wow") or fade in and shake ("classic")
-            if (subcmd == "setCritStyle" && lua_gettop(L) >= 3 && lua_isstring(L, 3)) {
-                settings_set("UXP_WowStyleCrit", lua_tostring(L, 3) == "wow" ? "1" : "0");
-                lua_pushstring(L, worldText::wowStyleCrit ? "wow" : "classic");
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            // How big a wow-style crit grows, in percent of the big font's size, 100 to 500
-            if (subcmd == "setCritPeakScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                settings_set("UXP_CritPeakScale", numberText(lua_tonumber(L, 3)));
-                lua_pushnumber(L, worldText::critPeakScale * 100.0);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            // The size a wow-style crit settles at, in percent of the big font's size, 50 to 300
-            if (subcmd == "setCritEndScale" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                settings_set("UXP_CritEndScale", numberText(lua_tonumber(L, 3)));
-                lua_pushnumber(L, worldText::critEndScale * 100.0);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            // How long a wow-style crit takes to grow, in milliseconds, 10 to 1000
-            if (subcmd == "setCritPopUpTime" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                settings_set("UXP_CritPopUpTime", numberText(lua_tonumber(L, 3)));
-                lua_pushnumber(L, worldText::critPopUpTime * 1000.0);
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            if (subcmd == "debugText") {
-                lua_pushstring(L, scene_debugText());
-                lua_pushboolean(L, scene_isEnabled);
-                return 2;
-            }
-            lua_pushnil(L);
-            return 1;
-        }
-        else if (cmd == "behindThreshold") {
-            string subcmd{ lua_tostring(L,2) };
-            if (subcmd == "set" && lua_gettop(L) >= 3 && lua_isnumber(L, 3)) {
-                settings_set("UXP_BehindThreshold", numberText(lua_tonumber(L, 3)));
-            }
-            lua_pushnumber(L, behind_threshold);
-            return 1;
-        }
-        else if (cmd == "performanceProfile") {
-            lua_pushstring(L, perfSummary().data());
-
-            string subcmd{ lua_tostring(L,2) };
-            if (subcmd == "reset") {
-                perfReset();
-            }
-
-            return 1;
-        }
-        else if (cmd == "gameLocale") {
-            lua_pushnumber(L, vanilla1121_gameLocale());
-            return 1;
-        } 
-        else if (cmd == "screenshot") {
-            settings_set("UXP_PerfectScreenshot", lua_tostring(L, 2) == "perfect" ? "1" : "0");
-            lua_pushnumber(L, screenshot_filetype);
-            return 1;
+        const int results = dispatch(commands, L, 1);
+        if (results >= 0) {
+            return results;
         }
     }
     return p_original_UnitXP(L);
