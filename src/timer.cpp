@@ -47,18 +47,20 @@ static int __fastcall onTimer(const void* data, void* argument) {
     void* L = GetContext();
     uint32_t previousContext = 0;
     vanilla1121_luaBegin(previousContext, timer.scriptContext);
+    // Under the client's error handler, as FrameScriptCallFunction 0x704cf0 calls a script, so an error in the
+    // handler shows as any script's does; a name that is not a function does nothing
+    lua_pusherrorhandler(L);
     lua_getglobal(L, timer.handler);
     if (lua_type(L, -1) == LUA_TFUNCTION) {
         lua_pushnumber(L, id);
-        if (lua_pcall(L, 1, 0, 0) != 0) {
-            // ignoring error
+        if (lua_pcall(L, 1, 0, -3) != 0) {
             lua_pop(L, 1);
         }
     }
     else {
-        // handler is not found/not a function
         lua_pop(L, 1);
     }
+    lua_pop(L, 1);
     vanilla1121_luaEnd(previousContext);
     return 1;
 }

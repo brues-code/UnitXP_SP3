@@ -185,7 +185,7 @@ These commands give `nil` when a unit does not exist.
 
 ### Timers
 
-- `UnitXP("timer", "arm", delay, period, "handler")` calls the global function `handler` with the timer ID after `delay` ms. Then it calls the function again each `period` ms. If `period` is `0`, the timer runs once. The command gives the timer ID.
+- `UnitXP("timer", "arm", delay, period, "handler")` calls the global function `handler` with the timer ID after `delay` ms. Then it calls the function again each `period` ms. If `period` is `0`, the timer runs once. The command gives the timer ID. An error in `handler` shows like an error in any other addon.
 - `UnitXP("timer", "disarm", id)` stops a timer.
 - `UnitXP("timer", "size")` gives the number of timers.
 

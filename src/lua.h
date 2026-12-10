@@ -19,7 +19,8 @@ typedef int(__fastcall* LUA_CFUNCTION)(void* L);
 #define LUA_TFUNCTION (6)
 #define LUA_TUSERDATA (7)
 #define LUA_TTHREAD (8)
-// pseudo-index
+// pseudo-indices
+#define LUA_REGISTRYINDEX (-10000)
 #define LUA_GLOBALSINDEX (-10001)
 
 namespace luaDetail {
@@ -45,10 +46,15 @@ inline void lua_pushnil(void* L) { luaDetail::call<void>(0x6f37f0, L); }
 inline void lua_pushnumber(void* L, double n) { luaDetail::call<void>(0x6f3810, L, n); }
 inline void lua_pushboolean(void* L, int b) { luaDetail::call<void>(0x6f39f0, L, b); }
 inline void lua_gettable(void* L, int index) { luaDetail::call<void>(0x6f3a40, L, index); }
+inline void lua_rawgeti(void* L, int index, int n) { luaDetail::call<void>(0x6f3bc0, L, index, n); }
 inline int lua_pcall(void* L, int nArgs, int nResults, int errFunction) { return luaDetail::call<int>(0x6f41a0, L, nArgs, nResults, errFunction); }
 
 inline void lua_pushstring(void* L, const std::string& s) { luaDetail::call<void>(0x6f3890, L, s.c_str()); }
 #define lua_getglobal(L, name) (lua_pushstring(L, name), lua_gettable(L, LUA_GLOBALSINDEX))
+
+// s_errorHandlerRef 0x8722c8, the registry reference of the client's script error handler, which every call of
+// a script by the client passes to lua_pcall: it reports the error as the client reports any script's
+inline void lua_pusherrorhandler(void* L) { lua_rawgeti(L, LUA_REGISTRYINDEX, *reinterpret_cast<const int*>(0x8722c8)); }
 
 // A copy, since Lua may collect the string once its value leaves the stack; empty for a value that is not
 // a string or a number
