@@ -1,7 +1,6 @@
 ﻿#include <cstdint>
 
 #include "hooks.h"
-#include "LuaDebug.h"
 #include "sceneBegin_sceneEnd.h"
 #include "FPScap.h"
 
@@ -12,9 +11,6 @@ static EVENTPOSTCLOSE p_original_eventPostClose = NULL;
 // Releases what UnitXP holds before the client shuts down.
 static void __fastcall detoured_eventPostClose(uint32_t handle) {
     scene_end();
-
-    LuaDebug_end();
-
     endFPScap();
 
     p_original_eventPostClose(handle);

@@ -26,7 +26,6 @@
 #include "gameSocket.h"
 #include "editCamera.h"
 #include "performanceProfiling.h"
-#include "LuaDebug.h"
 #include "FPScap.h"
 #include "weather.h"
 #include "sceneBegin_sceneEnd.h"
@@ -279,7 +278,6 @@ static const Commands commands = {
         }
         return pushNil(L);
     } },
-    { "debug", [](void* L) { return lua_tostring(L, 2) == "breakpoint" ? pushNumber(L, LuaDebug_breakpoint()) : -1; } },
     { "FPScap", [](void* L) {
         setFromNumber(L, 2, "UXP_FPSCap");
         return pushNumber(L, fpsCapForeground);
