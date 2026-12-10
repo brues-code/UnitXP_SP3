@@ -1,7 +1,7 @@
 ﻿#pragma once
 
+#include <optional>
 #include <string>
-#include <unordered_map>
 #include <utility>
 
 #include <Windows.h>
@@ -23,21 +23,29 @@ namespace worldText {
 
     enum FLOATING_DIRECTION { up, down, arc };
 
+    // A face's fonts: normal for the texts, big for classic crits, smaller for the addon's small texts and huge for
+    // wow-style crits
+    struct FontSet {
+        ID3DXFont* normal = NULL;
+        ID3DXFont* big = NULL;
+        ID3DXFont* smaller = NULL;
+        ID3DXFont* huge = NULL;
+    };
+
     class Floating {
     public:
         // rankBadge, 5 to 19, draws that PvP rank's badge left of the text, as the client's honor text does
-        Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device, uint32_t rankBadge = 0);
+        Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, uint32_t rankBadge = 0);
 
         // Return 1 = draw; 0 = invisible; -1 = end
-        // As device might be lost during animation, we would update device
-        int update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device);
+        // The fonts and the sprite come with each update, as a device reset makes them again
+        int update(ID3DXFont* font, ID3DXSprite* sprite);
         void draw();
         void fastForward(int ffDistance);
 
         RECT m_rect;
         bool m_serif;
     private:
-        // The text in UTF-16, converted once for every frame's draws
         std::wstring m_text;
         uint64_t m_stickToGUID;
         uint64_t m_playerGUID;
@@ -45,7 +53,6 @@ namespace worldText {
         int m_g;
         int m_b;
         int m_a;
-        LPDIRECT3DDEVICE9 m_device;
         ID3DXFont* m_font;
         ID3DXSprite* m_sprite;
         LARGE_INTEGER m_startTime;
@@ -56,8 +63,6 @@ namespace worldText {
         double m_fadeOutTime;
         int m_floatingDistance;
         int m_shadowWeight;
-        int m_offsetY;
-        int m_offsetX;
         double m_arcRadius;
         int m_arcTowardsRight;
         double m_nameplatesOffset;
@@ -73,11 +78,11 @@ namespace worldText {
 
     class Crit {
     public:
-        Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);
+        Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, const FontSet& fonts, ID3DXSprite* sprite);
 
         // Return 1 = draw; 0 = invisible; -1 = end
-        // As device might be lost during animation, we would update device
-        int update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device);
+        // The fonts and the sprite come with each update, as a device reset makes them again
+        int update(const FontSet& fonts, ID3DXSprite* sprite);
 
         void draw();
         void push(int toX, int toY);
@@ -88,9 +93,7 @@ namespace worldText {
         bool intersect(const RECT& rect) const;
 
         RECT m_rect;
-        bool m_serif;
     private:
-        // The text in UTF-16, converted once for every frame's draws
         std::wstring m_text;
         uint64_t m_stickToGUID;
         uint64_t m_playerGUID;
@@ -103,11 +106,8 @@ namespace worldText {
         double m_alpha;
         // The draw scale, as a multiple of the big font's size
         double m_scale;
-        ID3DXFont* m_fontNormal;
-        ID3DXFont* m_fontBig;
-        ID3DXFont* m_fontHuge;
+        FontSet m_fonts;
         ID3DXFont* m_fontDraw;
-        LPDIRECT3DDEVICE9 m_device;
         ID3DXSprite* m_sprite;
         LARGE_INTEGER m_startTime;
         LARGE_INTEGER m_timingPrecision;
@@ -126,27 +126,35 @@ namespace worldText {
         LARGE_INTEGER m_pushStartTime;
     };
 
+    // The crits over one unit: the newest in the centre, and up to six older ones pushed aside around it
     class CritsGroup {
     public:
-        CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device);
+        CritsGroup(uint64_t stickToGUID, const FontSet& fonts, ID3DXSprite* sprite, bool serif);
 
-        // Return 1 = draw; 0 = invisible; -1 = end
-        // As device might be lost during animation, we would update device
-        int update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device);
+        // Return 1 = going on; -1 = end, when every crit has ended
+        // The fonts and the sprite come with each update, as a device reset makes them again
+        int update(const FontSet& fonts, ID3DXSprite* sprite);
 
+        // Draws the crits the last update found visible
         void draw();
         bool intersect(const RECT& rect) const;
-        void add(std::string text, int r, int g, int b, int a);
+        void add(std::wstring text, int r, int g, int b, int a);
 
         bool m_serif;
     private:
+        struct Placed {
+            Crit crit;
+            // What the crit's last update found
+            bool visible;
+        };
+
+        // The centre, then left and right beside it, above it and below it
+        static const int slotCount = 7;
+
         uint64_t m_stickToGUID;
-        ID3DXFont* m_fontNormal;
-        ID3DXFont* m_fontBig;
-        ID3DXFont* m_fontHuge;
-        LPDIRECT3DDEVICE9 m_device;
+        FontSet m_fonts;
         ID3DXSprite* m_sprite;
-        std::unordered_map< std::string, std::pair<int, Crit> > m_crits; // pair = {update result, the Crit instance}
+        std::optional<Placed> m_slots[slotCount];
         int m_pushWidth;
         int m_pushHeight;
     };

@@ -501,11 +501,12 @@ HWND vanilla1121_gameWindow() {
     return p_getGameWindow(0);
 }
 
+// Empty while the window is gone, as during shutdown; the texts drawn every frame use it, so it must not stop
+// the game with a message
 RECT vanilla1121_gameClientRect() {
     RECT result = {};
     if (GetClientRect(vanilla1121_gameWindow(), &result) == 0) {
-        MessageBoxW(NULL, L"Failed to get game client rect.", L"UnitXP Service Pack 3", MB_OK | MB_ICONINFORMATION | MB_SYSTEMMODAL);
-        ZeroMemory(&result, sizeof result);
+        SetRectEmpty(&result);
     }
     return result;
 }

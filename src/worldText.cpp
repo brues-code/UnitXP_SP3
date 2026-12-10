@@ -6,7 +6,6 @@
 
 #include "worldText.h"
 #include "Vanilla1121_functions.h"
-#include "utf8_to_utf16.h"
 #include "inSight.h"
 #include "distanceBetween.h"
 
@@ -54,8 +53,8 @@ static IDirect3DTexture9* rankBadgeTexture(uint32_t rank) {
     return *reinterpret_cast<IDirect3DTexture9**>(gxTex + 0x48);
 }
 
-worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device, uint32_t rankBadge) {
-    m_text = utf8_to_utf16(text);
+worldText::Floating::Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, uint32_t rankBadge) {
+    m_text = std::move(text);
     m_rankBadge = rankBadge;
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_playerGUID();
@@ -79,8 +78,6 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
     m_totalTime = 1.9;
     m_fadeOutTime = 1.3;
     m_shadowWeight = 2;
-    m_offsetY = 0;
-    m_offsetX = 0;
 
     const float uiScale = interfaceScale();
 
@@ -95,16 +92,16 @@ worldText::Floating::Floating(std::string text, uint64_t stickToGUID, int r, int
         m_floatingDistance = static_cast<int>(m_floatingDistance * 1.5);
     }
 
-    update(font, sprite, device);
+    update(font, sprite);
 }
 
 // The screen point a text over a unit hangs from: over the unit's head, capped at 4 yards, and lifted by
 // the nameplate offset scaled by how much farther from the camera the unit is than the player; over the player,
-// at 1/selfHeightDivisor of its height. False when the unit is gone or the point is off the screen.
-static bool textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double nameplatesOffset, float selfHeightDivisor, C3Vector& screen) {
-    uint32_t stickTo = vanilla1121_unitObject(stickToGUID);
+// at 1/selfHeightDivisor of its height. Returns the unit, or 0 when it is gone or the point is off the screen.
+static uint32_t textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double nameplatesOffset, float selfHeightDivisor, C3Vector& screen) {
+    const uint32_t stickTo = vanilla1121_unitObject(stickToGUID);
     if (stickTo == 0) {
-        return false;
+        return 0;
     }
 
     const C3Vector feet = vanilla1121_unitPosition(stickTo);
@@ -119,7 +116,7 @@ static bool textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double namepla
 
     screen = vanilla1121_worldToScreen(pos);
     if (screen.x < 0.0f || screen.y < 0.0f) {
-        return false;
+        return 0;
     }
 
     if (stickToGUID != playerGUID) {
@@ -127,12 +124,11 @@ static bool textAnchor(uint64_t stickToGUID, uint64_t playerGUID, double namepla
         C3Vector playerPos = vanilla1121_unitPosition(vanilla1121_unitObject(playerGUID));
         screen.y -= static_cast<float>(nameplatesOffset * UnitXP_distanceBetween(camPos, playerPos) / UnitXP_distanceBetween(camPos, feet));
     }
-    return true;
+    return stickTo;
 }
 
-int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
+int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite) {
     m_font = font;
-    m_device = device;
     m_sprite = sprite;
 
     LARGE_INTEGER now = {};
@@ -143,7 +139,8 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
     }
 
     C3Vector p = {};
-    if (textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 5.0f, p) == false) {
+    const uint32_t unit = textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 5.0f, p);
+    if (unit == 0) {
         return 0;
     }
 
@@ -155,7 +152,7 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
     switch (m_direction) {
     case down:
     {
-        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2 + m_offsetX, static_cast<int>(p.y) - m_height + m_offsetY + static_cast<int>(step * m_floatingDistance), static_cast<int>(p.x) + m_width / 2 + m_offsetX, static_cast<int>(p.y) + m_offsetY + static_cast<int>(step * m_floatingDistance));
+        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2, static_cast<int>(p.y) - m_height + static_cast<int>(step * m_floatingDistance), static_cast<int>(p.x) + m_width / 2, static_cast<int>(p.y) + static_cast<int>(step * m_floatingDistance));
         break;
     }
     case arc:
@@ -164,12 +161,12 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
         int arcX = static_cast<int>(m_arcTowardsRight * (m_arcRadius * cos(M_PI_2 * step) - m_arcRadius));
         int arcY = static_cast<int>(m_arcRadius * sin(M_PI_2 * step));
 
-        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2 + m_offsetX + arcX, static_cast<int>(p.y) - m_height + m_offsetY - arcY, static_cast<int>(p.x) + m_width / 2 + m_offsetX + arcX, static_cast<int>(p.y) + m_offsetY - arcY);
+        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2 + arcX, static_cast<int>(p.y) - m_height - arcY, static_cast<int>(p.x) + m_width / 2 + arcX, static_cast<int>(p.y) - arcY);
         break;
     }
     default:
     {
-        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2 + m_offsetX, static_cast<int>(p.y) - m_height + m_offsetY - static_cast<int>(step * m_floatingDistance), static_cast<int>(p.x) + m_width / 2 + m_offsetX, static_cast<int>(p.y) + m_offsetY - static_cast<int>(step * m_floatingDistance));
+        SetRect(&m_rect, static_cast<int>(p.x) - m_width / 2, static_cast<int>(p.y) - m_height - static_cast<int>(step * m_floatingDistance), static_cast<int>(p.x) + m_width / 2, static_cast<int>(p.y) - static_cast<int>(step * m_floatingDistance));
     }
     }
 
@@ -183,7 +180,7 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite, LPDIRECT3D
     }
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
-    if (0 >= camera_inSight(vanilla1121_unitObject(m_stickToGUID))) {
+    if (0 >= camera_inSight(unit)) {
         return 0;
     }
 
@@ -236,9 +233,8 @@ void worldText::Floating::fastForward(int ffDistance) {
     m_startTime.QuadPart -= static_cast<LONGLONG>((static_cast<double>(ffDistance) / static_cast<double>(m_floatingDistance)) * m_totalTime * animationFPS) * m_timingPrecision.QuadPart;
 }
 
-worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int b, int a, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device) {
-    m_text = utf8_to_utf16(text);
-    m_serif = serif;
+worldText::Crit::Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, const FontSet& fonts, ID3DXSprite* sprite) {
+    m_text = std::move(text);
     m_stickToGUID = stickToGUID;
     m_playerGUID = vanilla1121_playerGUID();
     m_totalTime = 2.2;
@@ -260,11 +256,11 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
     QueryPerformanceCounter(&m_startTime);
 
     SetRect(&m_rect, 0, 0, 1, 1);
-    m_height = fontHuge->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
+    m_height = fonts.huge->DrawTextW(NULL, m_text.c_str(), -1, &m_rect, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(r, g, b));
     m_width = m_rect.right;
 
     m_shadowWeight = 2;
-    m_fontDraw = fontNormal;
+    m_fontDraw = fonts.normal;
 
     const float uiScale = interfaceScale();
 
@@ -281,14 +277,11 @@ worldText::Crit::Crit(std::string text, uint64_t stickToGUID, int r, int g, int 
         m_floatingDistance = static_cast<int>(m_floatingDistance * 1.5);
     }
 
-    update(fontNormal, fontBig, fontHuge, sprite, device);
+    update(fonts, sprite);
 }
 
-int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
-    m_fontNormal = fontNormal;
-    m_fontBig = fontBig;
-    m_fontHuge = fontHuge;
-    m_device = device;
+int worldText::Crit::update(const FontSet& fonts, ID3DXSprite* sprite) {
+    m_fonts = fonts;
     m_sprite = sprite;
 
     LARGE_INTEGER now = {};
@@ -299,7 +292,8 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
     }
 
     C3Vector screenPos = {};
-    if (textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 2.0f, screenPos) == false) {
+    const uint32_t unit = textAnchor(m_stickToGUID, m_playerGUID, m_nameplatesOffset, 2.0f, screenPos);
+    if (unit == 0) {
         return 0;
     }
 
@@ -330,7 +324,7 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
         static_cast<int>(screenPos.y) + offsetY);
 
     // We test inSight so late that even the unit is out of sight, its m_rect get updated
-    if (0 >= camera_inSight(vanilla1121_unitObject(m_stickToGUID))) {
+    if (0 >= camera_inSight(unit)) {
         return 0;
     }
 
@@ -342,14 +336,14 @@ int worldText::Crit::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont
 void worldText::Crit::classicAnimation(double frames, int& offsetX, int& offsetY) {
     m_scale = 1.0;
     if (frames < 0.2 * animationFPS) {
-        m_fontDraw = m_fontNormal;
+        m_fontDraw = m_fonts.normal;
         m_drawFormat = DT_CENTER | DT_VCENTER;
         m_alpha = frames / (0.2 * animationFPS);
         m_alpha = std::fmax(0.0, m_alpha);
         m_alpha = std::fmin(1.0, m_alpha);
     }
     else {
-        m_fontDraw = m_fontBig;
+        m_fontDraw = m_fonts.big;
         m_drawFormat = DT_LEFT;
 
         double totalFrameCount = m_totalTime * animationFPS;
@@ -383,7 +377,7 @@ void worldText::Crit::popAnimation(double seconds, int& offsetY) {
     const double fadeInTime = 0.05;
     const double popEnd = critPopUpTime + popDownTime;
 
-    m_fontDraw = m_fontHuge;
+    m_fontDraw = m_fonts.huge;
     m_drawFormat = DT_CENTER | DT_VCENTER | DT_NOCLIP;
 
     if (seconds < critPopUpTime) {
@@ -450,7 +444,7 @@ void worldText::Crit::draw() {
     }
 
     // A wow-style crit draws with the huge font, made at critEndScale, and scales around its centre for the rest
-    const double drawScale = m_fontDraw == m_fontHuge ? m_scale / critEndScale : m_scale;
+    const double drawScale = m_fontDraw == m_fonts.huge ? m_scale / critEndScale : m_scale;
     const bool scaled = std::fabs(drawScale - 1.0) > 0.001;
     D3DXMATRIX previous;
     if (scaled) {
@@ -476,53 +470,42 @@ void worldText::Crit::draw() {
     }
 }
 
-worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, bool serif, LPDIRECT3DDEVICE9 device)
-    : m_crits{} {
+worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, const FontSet& fonts, ID3DXSprite* sprite, bool serif) {
     m_stickToGUID = stickToGUID;
-    m_fontBig = fontBig;
-    m_fontHuge = fontHuge;
-    m_fontNormal = fontNormal;
-    m_device = device;
+    m_fonts = fonts;
     m_sprite = sprite;
     m_serif = serif;
 
     RECT rectTemp = {};
     SetRect(&rectTemp, 0, 0, 1, 1);
-    m_pushHeight = (wowStyleCrit ? fontHuge : fontBig)->DrawTextW(NULL, L"88888", -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
+    m_pushHeight = (wowStyleCrit ? fonts.huge : fonts.big)->DrawTextW(NULL, L"88888", -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
     m_pushWidth = rectTemp.right;
 }
 
-int worldText::CritsGroup::update(ID3DXFont* fontNormal, ID3DXFont* fontBig, ID3DXFont* fontHuge, ID3DXSprite* sprite, LPDIRECT3DDEVICE9 device) {
-    m_fontBig = fontBig;
-    m_fontHuge = fontHuge;
-    m_fontNormal = fontNormal;
-    m_device = device;
+int worldText::CritsGroup::update(const FontSet& fonts, ID3DXSprite* sprite) {
+    m_fonts = fonts;
     m_sprite = sprite;
 
     bool end = true;
-    for (auto it = m_crits.begin(); it != m_crits.end();) {
-        int result = it->second.second.update(m_fontNormal, m_fontBig, m_fontHuge, m_sprite, m_device);
+    for (std::optional<Placed>& slot : m_slots) {
+        if (slot.has_value() == false) {
+            continue;
+        }
+        const int result = slot->crit.update(m_fonts, m_sprite);
         if (result >= 0) {
             end = false;
-            it->second.first = result;
-            ++it;
+            slot->visible = result == 1;
         }
         else {
-            it = m_crits.erase(it);
+            slot.reset();
         }
     }
-
-    if (end) {
-        return -1;
-    }
-    else {
-        return 1;
-    }
+    return end ? -1 : 1;
 }
 
 bool worldText::CritsGroup::intersect(const RECT& rect) const {
-    for (auto it = m_crits.begin(); it != m_crits.end(); ++it) {
-        if (it->second.first == 1 && it->second.second.intersect(rect) == true) {
+    for (const std::optional<Placed>& slot : m_slots) {
+        if (slot.has_value() && slot->visible && slot->crit.intersect(rect)) {
             return true;
         }
     }
@@ -530,101 +513,34 @@ bool worldText::CritsGroup::intersect(const RECT& rect) const {
 }
 
 void worldText::CritsGroup::draw() {
-    for (auto it = m_crits.begin(); it != m_crits.end(); ++it) {
-        if (it->second.first == 1) {
-            it->second.second.draw();
+    for (std::optional<Placed>& slot : m_slots) {
+        if (slot.has_value() && slot->visible) {
+            slot->crit.draw();
         }
     }
 }
 
-void worldText::CritsGroup::add(std::string text, int r, int g, int b, int a) {
-    Crit newCrit(text, m_stickToGUID, r, g, b, a, m_fontNormal, m_fontBig, m_fontHuge, m_sprite, m_serif, m_device);
+// The new crit takes the centre. The one there moves to the first free place beside it, above it or below it, on a
+// random side when both sides are free; with no place free, it ends.
+void worldText::CritsGroup::add(std::wstring text, int r, int g, int b, int a) {
+    Crit crit(std::move(text), m_stickToGUID, r, g, b, a, m_fonts, m_sprite);
 
-    if (m_crits.find("center") == m_crits.end()) {
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-    }
-    else if (m_crits.find("left") == m_crits.end() && m_crits.find("right") == m_crits.end()) {
-        std::uniform_int_distribution dist{ 0,1 };
-        if (dist(rnd) == 0) {
-            m_crits.insert_or_assign("left", m_crits.find("center")->second);
-            m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-            m_crits.find("left")->second.second.push(-m_pushWidth, 0);
-        }
-        else {
-            m_crits.insert_or_assign("right", m_crits.find("center")->second);
-            m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-            m_crits.find("right")->second.second.push(m_pushWidth, 0);
-        }
-    }
-    else if (m_crits.find("left") == m_crits.end()) {
-        m_crits.insert_or_assign("left", m_crits.find("center")->second);
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-        m_crits.find("left")->second.second.push(-m_pushWidth, 0);
-    }
-    else if (m_crits.find("right") == m_crits.end()) {
-        m_crits.insert_or_assign("right", m_crits.find("center")->second);
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-        m_crits.find("right")->second.second.push(m_pushWidth, 0);
-    }
-    else if (m_crits.find("leftTop") == m_crits.end() && m_crits.find("rightTop") == m_crits.end()) {
-        std::uniform_int_distribution dist{ 0,1 };
-        if (dist(rnd) == 0) {
-            m_crits.insert_or_assign("leftTop", m_crits.find("center")->second);
-            m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-            m_crits.find("leftTop")->second.second.push(-m_pushWidth, -m_pushHeight);
-        }
-        else {
-            m_crits.insert_or_assign("rightTop", m_crits.find("center")->second);
-            m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-            m_crits.find("rightTop")->second.second.push(m_pushWidth, -m_pushHeight);
+    if (m_slots[0].has_value()) {
+        static const int rowOffsetY[] = { 0, -1, 1 };
+        for (int row = 0; row < 3; ++row) {
+            const int left = 1 + row * 2;
+            const bool leftFree = m_slots[left].has_value() == false;
+            const bool rightFree = m_slots[left + 1].has_value() == false;
+            if (leftFree == false && rightFree == false) {
+                continue;
+            }
+            const bool toLeft = leftFree && rightFree ? std::uniform_int_distribution{ 0, 1 }(rnd) == 0 : leftFree;
+            std::optional<Placed>& to = m_slots[toLeft ? left : left + 1];
+            to = std::move(m_slots[0]);
+            to->crit.push(toLeft ? -m_pushWidth : m_pushWidth, rowOffsetY[row] * m_pushHeight);
+            break;
         }
     }
-    else if (m_crits.find("leftTop") == m_crits.end()) {
-        m_crits.insert_or_assign("leftTop", m_crits.find("center")->second);
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
 
-        m_crits.find("leftTop")->second.second.push(-m_pushWidth, -m_pushHeight);
-    }
-    else if (m_crits.find("rightTop") == m_crits.end()) {
-        m_crits.insert_or_assign("rightTop", m_crits.find("center")->second);
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-        m_crits.find("rightTop")->second.second.push(m_pushWidth, -m_pushHeight);
-    }
-    else if (m_crits.find("leftBottom") == m_crits.end() && m_crits.find("rightBottom") == m_crits.end()) {
-        std::uniform_int_distribution dist{ 0,1 };
-        if (dist(rnd) == 0) {
-            m_crits.insert_or_assign("leftBottom", m_crits.find("center")->second);
-            m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-            m_crits.find("leftBottom")->second.second.push(-m_pushWidth, m_pushHeight);
-        }
-        else {
-            m_crits.insert_or_assign("rightBottom", m_crits.find("center")->second);
-            m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-            m_crits.find("rightBottom")->second.second.push(m_pushWidth, m_pushHeight);
-        }
-    }
-    else if (m_crits.find("leftBottom") == m_crits.end()) {
-        m_crits.insert_or_assign("leftBottom", m_crits.find("center")->second);
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-        m_crits.find("leftBottom")->second.second.push(-m_pushWidth, m_pushHeight);
-    }
-    else if (m_crits.find("rightBottom") == m_crits.end()) {
-        m_crits.insert_or_assign("rightBottom", m_crits.find("center")->second);
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-
-        m_crits.find("rightBottom")->second.second.push(m_pushWidth, m_pushHeight);
-    }
-    else {
-        m_crits.insert_or_assign("center", std::make_pair(1, newCrit));
-    }
+    m_slots[0] = Placed{ std::move(crit), true };
 }

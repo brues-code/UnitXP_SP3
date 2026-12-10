@@ -1,5 +1,6 @@
 ﻿// This file requires to be saved in UTF-8 BOM, as it includes Chinese strings
 
+#include <algorithm>
 #include <sstream>
 
 #include <Windows.h>
@@ -12,14 +13,9 @@
 #include "Vanilla1121_functions.h"
 #include "hooks.h"
 
-static ID3DXFont* scene_fallback = NULL;
-static ID3DXFont* scene_fallbackBIG = NULL;
-static ID3DXFont* scene_fallbackSmall = NULL;
-static ID3DXFont* scene_fallbackHUGE = NULL;
-static ID3DXFont* scene_selected = NULL;
-static ID3DXFont* scene_selectedBIG = NULL;
-static ID3DXFont* scene_selectedSmall = NULL;
-static ID3DXFont* scene_selectedHUGE = NULL;
+// The fallback face's fonts, and the selected face's, which draw the texts it has every glyph of
+static worldText::FontSet scene_fallbackFonts{};
+static worldText::FontSet scene_selectedFonts{};
 static ID3DXSprite* scene_sprite = NULL;
 static std::list<worldText::Floating> floatingTexts{};
 static std::unordered_map<uint64_t, worldText::CritsGroup> critsGroups{};
@@ -43,7 +39,15 @@ static bool scene_isPresenting = false;
 
 LPDIRECT3DDEVICE9 scene_lastDXdevice = NULL;
 // Every font, for the device loss and reset calls and the unload
-static ID3DXFont** const scene_fonts[] = { &scene_fallback, &scene_fallbackBIG, &scene_fallbackSmall, &scene_fallbackHUGE, &scene_selected, &scene_selectedBIG, &scene_selectedSmall, &scene_selectedHUGE };
+static ID3DXFont** const scene_fonts[] = {
+    &scene_fallbackFonts.normal, &scene_fallbackFonts.big, &scene_fallbackFonts.smaller, &scene_fallbackFonts.huge,
+    &scene_selectedFonts.normal, &scene_selectedFonts.big, &scene_selectedFonts.smaller, &scene_selectedFonts.huge,
+};
+
+// The fonts that draw a text: the selected face's when it has every glyph of the text, else the fallback's
+static const worldText::FontSet& scene_fontsFor(const std::wstring& text) {
+    return utf8_canBeRendered(text) ? scene_selectedFonts : scene_fallbackFonts;
+}
 
 static bool scene_fontsLoaded() {
     for (ID3DXFont** font : scene_fonts) {
@@ -191,13 +195,18 @@ static bool scene_fontsOnResetDevice() {
     return true;
 }
 
-void scene_unloadFonts() {
-    for (ID3DXFont** font : scene_fonts) {
+static void scene_releaseFonts(worldText::FontSet& fonts) {
+    for (ID3DXFont** font : { &fonts.normal, &fonts.big, &fonts.smaller, &fonts.huge }) {
         if (*font != NULL) {
             (*font)->Release();
             *font = NULL;
         }
     }
+}
+
+void scene_unloadFonts() {
+    scene_releaseFonts(scene_fallbackFonts);
+    scene_releaseFonts(scene_selectedFonts);
 }
 
 static void scene_unload() {
@@ -215,7 +224,6 @@ void scene_end() {
     scene_isEnabled = false;
 }
 
-// Creates a font of a face; false when D3DX cannot
 // The huge font draws a wow-style crit at its settled size, so it floats sharp; a classic crit only measures itself
 // with it
 static int scene_hugeFontSize() {
@@ -223,106 +231,56 @@ static int scene_hugeFontSize() {
     return worldText::wowStyleCrit ? static_cast<int>(size * worldText::critEndScale + 0.5) : size;
 }
 
-static bool scene_createFont(int height, UINT weight, const std::string& face, ID3DXFont** font) {
-    return SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, height, 0, weight, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, utf8_to_utf16(face).c_str(), font));
+// Creates a face's fonts, whose normal one must have outlines; false, with none, when D3DX cannot
+static bool scene_createFonts(worldText::FontSet& fonts, const std::string& face) {
+    const struct {
+        ID3DXFont* worldText::FontSet::* font;
+        int height;
+        UINT weight;
+    } kinds[] = {
+        { &worldText::FontSet::normal, scene_fontSize, FW_SEMIBOLD },
+        { &worldText::FontSet::big, scene_fontSize + 15, FW_BOLD },
+        { &worldText::FontSet::smaller, scene_fontSize - 4, FW_SEMIBOLD },
+        { &worldText::FontSet::huge, scene_hugeFontSize(), FW_HEAVY },
+    };
+    const std::wstring faceName = utf8_to_utf16(face);
+    for (const auto& kind : kinds) {
+        ID3DXFont*& font = fonts.*kind.font;
+        if (false == SUCCEEDED(pD3DXCreateFontW(scene_lastDXdevice, kind.height, 0, kind.weight, 1, false, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH | FF_DONTCARE, faceName.c_str(), &font))) {
+            font = NULL;
+            scene_releaseFonts(fonts);
+            return false;
+        }
+        scene_fontPreload(font);
+    }
+    if (false == scene_fontIsOutlineCapable(fonts.normal)) {
+        scene_releaseFonts(fonts);
+        return false;
+    }
+    return true;
 }
 
 bool scene_reloadFont() {
     if (scene_isEnabled == false) {
         return false;
     }
-    else {
-        scene_unloadFonts();
+    scene_unloadFonts();
+
+    if (false == scene_createFonts(scene_fallbackFonts, scene_fallbackFontName)) {
+        scene_isEnabled = false;
+        scene_disableReason = u8"Failed to load the fallback font, or it is not outline-capable. This is usually due to an incomplete installation of the Windows operating system.";
+        return false;
     }
 
-    {
-        if (scene_fallback == NULL) {
-            if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_fallbackFontName, &scene_fallback)) {
-                scene_fallback = NULL;
-                scene_isEnabled = false;
-                scene_disableReason = u8"Failed to load the fallback font. This is usually due to an imcomplete installation of the Windows operating system.";
-                return false;
-            }
-            if (false == scene_fontIsOutlineCapable(scene_fallback)) {
-                scene_unloadFonts();
-                scene_isEnabled = false;
-                scene_disableReason = u8"The fallback font is not outline-capable. This is usually due to an imcomplete installation of the Windows operating system.";
-                return false;
-            }
-            scene_fontPreload(scene_fallback);
-        }
-
-        if (scene_fallbackBIG == NULL) {
-            if (false == scene_createFont(scene_fontSize + 15, FW_BOLD, scene_fallbackFontName, &scene_fallbackBIG)) {
-                scene_fallbackBIG = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_fallbackBIG);
-        }
-
-        if (scene_fallbackSmall == NULL) {
-            if (false == scene_createFont(scene_fontSize - 4, FW_SEMIBOLD, scene_fallbackFontName, &scene_fallbackSmall)) {
-                scene_fallbackSmall = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_fallbackSmall);
-        }
-
-        if (scene_fallbackHUGE == NULL) {
-            if (false == scene_createFont(scene_hugeFontSize(), FW_HEAVY, scene_fallbackFontName, &scene_fallbackHUGE)) {
-                scene_fallbackHUGE = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_fallbackHUGE);
+    // A face D3DX cannot make, or one without outlines, gives way to the fallback
+    if (false == scene_createFonts(scene_selectedFonts, scene_userSelectedFontName)) {
+        scene_userSelectedFontName = scene_fallbackFontName;
+        if (false == scene_createFonts(scene_selectedFonts, scene_userSelectedFontName)) {
+            return false;
         }
     }
+    utf8_reloadRenderRanges(reinterpret_cast<void*>(scene_selectedFonts.normal));
 
-    {
-        if (scene_selected == NULL) {
-            if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selected)) {
-                scene_userSelectedFontName = scene_fallbackFontName;
-                if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selected)) {
-                    scene_selected = NULL;
-                    return false;
-                }
-            }
-            if (false == scene_fontIsOutlineCapable(scene_selected)) {
-                scene_selected->Release();
-                scene_selected = NULL;
-                scene_userSelectedFontName = scene_fallbackFontName;
-                if (false == scene_createFont(scene_fontSize, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selected)) {
-                    scene_selected = NULL;
-                    return false;
-                }
-            }
-            scene_fontPreload(scene_selected);
-            utf8_reloadRenderRanges(reinterpret_cast<void*>(scene_selected));
-        }
-
-        if (scene_selectedBIG == NULL) {
-            if (false == scene_createFont(scene_fontSize + 15, FW_BOLD, scene_userSelectedFontName, &scene_selectedBIG)) {
-                scene_selectedBIG = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_selectedBIG);
-        }
-
-        if (scene_selectedSmall == NULL) {
-            if (false == scene_createFont(scene_fontSize - 4, FW_SEMIBOLD, scene_userSelectedFontName, &scene_selectedSmall)) {
-                scene_selectedSmall = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_selectedSmall);
-        }
-
-        if (scene_selectedHUGE == NULL) {
-            if (false == scene_createFont(scene_hugeFontSize(), FW_HEAVY, scene_userSelectedFontName, &scene_selectedHUGE)) {
-                scene_selectedHUGE = NULL;
-                return false;
-            }
-            scene_fontPreload(scene_selectedHUGE);
-        }
-    }
     scene_delayDetouredSceneEnd = 2;
     scene_needReloadFont = false;
     return true;
@@ -431,6 +389,25 @@ static void __fastcall detoured_releaseD3dResources(uint32_t self, void* edx, in
     p_original_releaseD3dResources(self, edx, flag);
 }
 
+// Moves a list's texts on and draws each that shows where no crit covers it; drops the ones that ended
+static void scene_drawTexts(std::list<worldText::Floating>& texts, ID3DXFont* worldText::FontSet::* kind) {
+    for (auto it = texts.begin(); it != texts.end();) {
+        const int update = it->update((it->m_serif ? scene_selectedFonts : scene_fallbackFonts).*kind, scene_sprite);
+        if (update == -1) {
+            it = texts.erase(it);
+            continue;
+        }
+        const RECT& rect = it->m_rect;
+        const bool covered = std::any_of(critsGroups.begin(), critsGroups.end(), [&rect](const auto& group) {
+            return group.second.intersect(rect);
+        });
+        if (update > 0 && covered == false) {
+            it->draw();
+        }
+        ++it;
+    }
+}
+
 // CGxDeviceD3d::EndScene 0x5a17a0: void __thiscall (CGxDeviceD3d* this)
 typedef void(__fastcall* ENDSCENE)(uint32_t CGxDevice, void* edx);
 static ENDSCENE p_original_sceneEnd = NULL;
@@ -486,16 +463,9 @@ static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
             return;
         }
 
-        // First iteration does not draw but only update RECT for overlapping test
+        // The crits move first, so the other texts can step aside from where they are this frame; they draw last, on top
         for (auto it = critsGroups.begin(); it != critsGroups.end();) {
-            int update = -1;
-            if (it->second.m_serif) {
-                update = it->second.update(scene_selected, scene_selectedBIG, scene_selectedHUGE, scene_sprite, scene_lastDXdevice);
-            }
-            else {
-                update = it->second.update(scene_fallback, scene_fallbackBIG, scene_fallbackHUGE, scene_sprite, scene_lastDXdevice);
-            }
-
+            const int update = it->second.update(it->second.m_serif ? scene_selectedFonts : scene_fallbackFonts, scene_sprite);
             if (update == -1) {
                 it = critsGroups.erase(it);
                 continue;
@@ -505,84 +475,10 @@ static void __fastcall detoured_sceneEnd(uint32_t CGxDevice, void* edx) {
 
         scene_sprite->Begin(D3DXSPRITE_ALPHABLEND);
         {
-            for (auto it = smallFloatingTexts.begin(); it != smallFloatingTexts.end();) {
-                int update = -1;
-                if (it->m_serif) {
-                    update = it->update(scene_selectedSmall, scene_sprite, scene_lastDXdevice);
-                }
-                else {
-                    update = it->update(scene_fallbackSmall, scene_sprite, scene_lastDXdevice);
-                }
-
-                if (update == -1) {
-                    it = smallFloatingTexts.erase(it);
-                    continue;
-                }
-
-                if (update > 0) {
-                    for (auto jt = critsGroups.begin(); jt != critsGroups.end(); jt++) {
-                        if (jt->second.intersect(it->m_rect)) {
-                            update = 0;
-                            break;
-                        }
-                    }
-                }
-
-                if (update > 0) {
-                    it->draw();
-                }
-                it++;
-            }
-
-
-            for (auto it = floatingTexts.begin(); it != floatingTexts.end();) {
-                int update = -1;
-                if (it->m_serif) {
-                    update = it->update(scene_selected, scene_sprite, scene_lastDXdevice);
-                }
-                else {
-                    update = it->update(scene_fallback, scene_sprite, scene_lastDXdevice);
-                }
-
-                if (update == -1) {
-                    it = floatingTexts.erase(it);
-                    continue;
-                }
-
-                if (update > 0) {
-                    for (auto jt = critsGroups.begin(); jt != critsGroups.end(); jt++) {
-                        RECT r = {};
-                        if (jt->second.intersect(it->m_rect)) {
-                            update = 0;
-                            break;
-                        }
-                    }
-                }
-
-                if (update > 0) {
-                    it->draw();
-                }
-                it++;
-            }
-
-
-            for (auto it = critsGroups.begin(); it != critsGroups.end();) {
-                int update = -1;
-                if (it->second.m_serif) {
-                    update = it->second.update(scene_selected, scene_selectedBIG, scene_selectedHUGE, scene_sprite, scene_lastDXdevice);
-                }
-                else {
-                    update = it->second.update(scene_fallback, scene_fallbackBIG, scene_fallbackHUGE, scene_sprite, scene_lastDXdevice);
-                }
-
-                if (update == -1) {
-                    it = critsGroups.erase(it);
-                    continue;
-                }
-                if (update > 0) {
-                    it->second.draw();
-                }
-                it++;
+            scene_drawTexts(smallFloatingTexts, &worldText::FontSet::smaller);
+            scene_drawTexts(floatingTexts, &worldText::FontSet::normal);
+            for (auto& group : critsGroups) {
+                group.second.draw();
             }
         }
         scene_sprite->End();
@@ -640,16 +536,9 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         stickToGUID = vanilla1121_playerGUID();
     }
 
-    ID3DXFont* font = scene_fallback;
-    ID3DXFont* fontBIG = scene_fallbackBIG;
-    ID3DXFont* fontHUGE = scene_fallbackHUGE;
-    bool serif = false;
-    if (utf8_canBeRendered(utf8_to_utf16(text))) {
-        font = scene_selected;
-        fontBIG = scene_selectedBIG;
-        fontHUGE = scene_selectedHUGE;
-        serif = true;
-    }
+    std::wstring wideText = utf8_to_utf16(text);
+    const worldText::FontSet& fonts = scene_fontsFor(wideText);
+    const bool serif = &fonts == &scene_selectedFonts;
 
     // The colour the client would draw: the caller's, else the category's default from the table the
     // text record's constructor reads (six rows of seven dwords at 0xce8828, the colour last)
@@ -679,7 +568,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
     case 5:
     {
         const uint32_t rankBadge = type == 5 && icon != NULL ? *icon : 0;
-        worldText::Floating newText(text, stickToGUID, r, g, b, 255, worldText::up, font, scene_sprite, serif, scene_lastDXdevice, rankBadge);
+        worldText::Floating newText(std::move(wideText), stickToGUID, r, g, b, 255, worldText::up, fonts.normal, scene_sprite, serif, rankBadge);
         sortAddNewFloatingText(newText, floatingTexts, smallFloatingTexts);
         return;
     }
@@ -687,11 +576,11 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
     {
         auto it = critsGroups.find(stickToGUID);
         if (it == critsGroups.end()) {
-            worldText::CritsGroup newGroup(stickToGUID, font, fontBIG, fontHUGE, scene_sprite, serif, scene_lastDXdevice);
+            worldText::CritsGroup newGroup(stickToGUID, fonts, scene_sprite, serif);
             it = critsGroups.insert({ stickToGUID, newGroup }).first;
         }
 
-        it->second.add(text, r, g, b, 255);
+        it->second.add(std::move(wideText), r, g, b, 255);
         return;
     }
     default:
@@ -722,14 +611,11 @@ void scene_addSmallFloatingText(std::string text, int r, int g, int b, int a, wo
         return;
     }
 
-    ID3DXFont* font = scene_fallbackSmall;
-    bool serif = false;
-    if (utf8_canBeRendered(utf8_to_utf16(text))) {
-        font = scene_selectedSmall;
-        serif = true;
-    }
+    std::wstring wideText = utf8_to_utf16(text);
+    const worldText::FontSet& fonts = scene_fontsFor(wideText);
+    const bool serif = &fonts == &scene_selectedFonts;
 
-    worldText::Floating newText(text, vanilla1121_playerGUID(), r, g, b, a, direction, font, scene_sprite, serif, scene_lastDXdevice);
+    worldText::Floating newText(std::move(wideText), vanilla1121_playerGUID(), r, g, b, a, direction, fonts.smaller, scene_sprite, serif);
     sortAddNewFloatingText(newText, smallFloatingTexts, floatingTexts);
 }
 
@@ -744,26 +630,19 @@ void scene_addCritText(std::string text, int r, int g, int b, int a) {
         return;
     }
 
-    ID3DXFont* font = scene_fallback;
-    ID3DXFont* fontBIG = scene_fallbackBIG;
-    ID3DXFont* fontHUGE = scene_fallbackHUGE;
-    bool serif = false;
-    if (utf8_canBeRendered(utf8_to_utf16(text))) {
-        font = scene_selected;
-        fontBIG = scene_selectedBIG;
-        fontHUGE = scene_selectedHUGE;
-        serif = true;
-    }
+    std::wstring wideText = utf8_to_utf16(text);
+    const worldText::FontSet& fonts = scene_fontsFor(wideText);
+    const bool serif = &fonts == &scene_selectedFonts;
 
     uint64_t player = vanilla1121_playerGUID();
 
     auto it = critsGroups.find(player);
     if (it == critsGroups.end()) {
-        worldText::CritsGroup newGroup(player, font, fontBIG, fontHUGE, scene_sprite, serif, scene_lastDXdevice);
+        worldText::CritsGroup newGroup(player, fonts, scene_sprite, serif);
         it = critsGroups.insert({ player, newGroup }).first;
     }
 
-    it->second.add(text, r, g, b, a);
+    it->second.add(std::move(wideText), r, g, b, a);
 }
 
 // CGxDevice::PresentFrame 0x592430: void __thiscall (CGxDevice* this, uint32_t mask)
