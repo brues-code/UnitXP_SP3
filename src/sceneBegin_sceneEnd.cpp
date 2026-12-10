@@ -514,7 +514,6 @@ static void sortAddNewFloatingText(worldText::Floating& newText, std::list<world
     makeRoomFor(newText, secondListToCheck);
 }
 
-static std::unordered_map<int, std::string> worldTextHistory{};
 // PLAYERNAMEDESC::AddWorldText 0x6c73f0: void __thiscall (PLAYERNAMEDESC* this, uint32_t category, const char* text, const uint32_t* color, const uint32_t* icon)
 // A null color takes the category's default colour. A colour is 0xAARRGGBB.
 typedef void(__fastcall* ADDWORLDTEXT)(uint32_t self, void* edx, int type, char const* text, const uint32_t* color, const uint32_t* icon);
@@ -584,19 +583,9 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
         return;
     }
     default:
-    {
-        std::stringstream ss{};
-        ss << type << " " << std::string(text);
-
-        if (color != NULL) {
-            ss << " (" << *color << ")";
-        }
-        uint64_t testGUID = *reinterpret_cast<uint64_t*>(self + 0x10);
-        ss << "0x" << testGUID << " ";
-        worldTextHistory.insert({ type, ss.str() });
+        // A kind the client has no default colour for; it draws the text itself
         p_original_createWorldText(self, edx, type, text, color, icon);
         return;
-    }
     }
 }
 
@@ -656,13 +645,6 @@ static void __fastcall detoured_gxDevice_scenePresent(void* self, void* edx, int
 
 std::string scene_debugText() {
     std::stringstream ss{};
-
-    if (worldTextHistory.size() > 0) {
-        ss << "Unimplemented world text history:";
-        for (auto& i : worldTextHistory) {
-            ss << std::endl << i.second;
-        }
-    }
 
     if (vanilla1121_inWorld() == false) {
         ss << "Player is not in world" << std::endl;
