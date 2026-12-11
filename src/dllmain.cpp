@@ -149,9 +149,16 @@ static distanceMeters meterAt(void* L, int index, distanceMeters fallback) {
     return meter != meters.end() ? meter->second : fallback;
 }
 
+// The range in yards at index, or fallback when the call gives no positive one
+static float rangeAt(void* L, int index, float fallback) {
+    const double range = hasNumber(L, index) ? lua_tonumber(L, index) : 0.0;
+    return range > 0.0 && range < FLT_MAX ? static_cast<float>(range) : fallback;
+}
+
 // UnitXP("target", ...): whether it found a target, for the ones that look for one
 static const Commands targetCommands = {
-    { "nearestEnemy", [](void* L) { return pushBoolean(L, targetNearestEnemy(FLT_MAX)); } },
+    // A range in yards may follow; no limit otherwise
+    { "nearestEnemy", [](void* L) { return pushBoolean(L, targetNearestEnemy(rangeAt(L, 3, FLT_MAX))); } },
     { "nextEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectNext)); } },
     { "previousEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectPrevious)); } },
     { "nextEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectNext)); } },
@@ -160,10 +167,7 @@ static const Commands targetCommands = {
     { "nextMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectNextMark, hasString(L, 3) ? lua_tostring(L, 3) : "")); } },
     { "previousMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectPreviousMark, hasString(L, 3) ? lua_tostring(L, 3) : "")); } },
     // A range in yards may follow; the far range otherwise
-    { "farthestInCombat", [](void* L) {
-        const double range = hasNumber(L, 3) ? lua_tonumber(L, 3) : 0.0;
-        return pushBoolean(L, targetFarthestInCombatEnemy(range > 0.0 && range < FLT_MAX ? static_cast<float>(range) : targetingFarRange));
-    } },
+    { "farthestInCombat", [](void* L) { return pushBoolean(L, targetFarthestInCombatEnemy(rangeAt(L, 3, targetingFarRange))); } },
     { "mostHP", [](void* L) { return pushBoolean(L, targetEnemyWithMostHP(targetingFarRange)); } },
     { "worldBoss", [](void* L) { return pushBoolean(L, targetWorldBoss(FLT_MAX)); } },
     { "rangeCone", [](void* L) {

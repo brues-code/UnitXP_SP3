@@ -177,6 +177,7 @@ These commands give `nil` when a unit does not exist.
 
 `UnitXP("target", command)` gives `true` when it found a target. The commands are `"nearestEnemy"`, `"farthestInCombat"`, `"mostHP"`, `"worldBoss"`, `"nextEnemyInCycle"`, `"previousEnemyInCycle"`, `"nextEnemyConsideringDistance"`, `"previousEnemyConsideringDistance"`, `"nextMarkedEnemyInCycle"` and `"previousMarkedEnemyInCycle"`.
 
+- `"nearestEnemy"` takes a range in yards as a third argument. Without it, the range has no limit. For example, `UnitXP("target", "nearestEnemy", 8)` targets the nearest enemy within 8 yards.
 - `"farthestInCombat"` takes a range in yards as a third argument. Without it, the command uses `UXP_TargetFarRange`.
 - The two marked-enemy commands take an order of raid marks as a third argument, for example `"87"` for skull, then cross. Without it, the order is skull to star.
 
