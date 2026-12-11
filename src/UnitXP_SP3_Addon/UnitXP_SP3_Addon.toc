@@ -1,6 +1,7 @@
 ## Interface: 11200
 ## Title: UnitXP SP3 Lua Addon
 ## Notes: Menu to control UnitXP SP3 mod
+## Notes-ruRU: Меню управления модом UnitXP SP3
 ## Author: allfox and thankful community
 ## DefaultState: enabled
 ## OptionalDeps: none
@@ -11,4 +12,6 @@ libs\AceHook-3.0.lua
 libs\CallbackHandler-1.0.lua
 libs\LibDataBroker-1.1.lua
 libs\LibDBIcon-1.0.lua
+Localization.lua
+env\translations_ruRU.lua
 UnitXP_SP3_Addon.lua
