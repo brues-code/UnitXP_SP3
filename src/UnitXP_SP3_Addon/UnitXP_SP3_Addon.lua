@@ -13,29 +13,31 @@ local function UnitXP_SP3_Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage(tostring(msg));
 end
 
--- Bindings
-BINDING_HEADER_UNITXPSP3TARGETING = "UnitXP SP3 Targeting Functions";
-BINDING_NAME_UNITXPSP3NEARESTENEMY = "Nearest Enemy";
-BINDING_NAME_UNITXPSP3FARTHESTINCOMBAT = "Farthest Enemy In Combat";
-BINDING_NAME_UNITXPSP3TARGETMOSTHP = "The enemy with most HP";
-BINDING_NAME_UNITXPSP3WORLDBOSS = "World Boss";
-BINDING_NAME_UNITXPSP3NEXTMARKER = "Next Target Marker";
-BINDING_NAME_UNITXPSP3PREVIOUSMARKER = "Previous Target Marker";
-BINDING_NAME_UNITXPSP3NEXTENEMY = "Next Enemy";
-BINDING_NAME_UNITXPSP3PREVIOUSENEMY = "Previous Enemy";
-BINDING_NAME_UNITXPSP3NEXTMELEE = "Next Enemy Prioritizing Melee";
-BINDING_NAME_UNITXPSP3PREVIOUSMELEE = "Previous Enemy Prioritizing Melee";
-BINDING_HEADER_UNITXPSP3UTILITIES = "UnitXP SP3 Utilities";
-BINDING_NAME_UNITXPSP3RAISECAMERA = "Raise Camera";
-BINDING_NAME_UNITXPSP3LOWERCAMERA = "Lower Camera";
-BINDING_NAME_UNITXPSP3LEFTCAMERA = "Left Camera";
-BINDING_NAME_UNITXPSP3RIGHTCAMERA = "Right Camera";
-BINDING_NAME_UNITXPSP3RESETCAMERA = "Reset Camera";
-BINDING_NAME_UNITXPSP3TOGGLEMODERNNAMEPLATEDISTANCE = "Toggle Proper Nameplates Behavior";
-BINDING_NAME_UNITXPSP3TOGGLEPRIORITIZETARGETNAMEPLATE = "Toggle Prioritize Target Nameplate";
-BINDING_NAME_UNITXPSP3TOGGLEPRIORITIZEMARKEDNAMEPLATE = "Toggle Prioritize Marked Nameplate";
+local T = UnitXP_SP3_GetTranslation();
 
-local UNITXPSP3TOOLTIP = "UnitXP SP3 is running";
+-- Bindings
+BINDING_HEADER_UNITXPSP3TARGETING = T["UnitXP SP3 Targeting Functions"];
+BINDING_NAME_UNITXPSP3NEARESTENEMY = T["Nearest Enemy"];
+BINDING_NAME_UNITXPSP3FARTHESTINCOMBAT = T["Farthest Enemy In Combat"];
+BINDING_NAME_UNITXPSP3TARGETMOSTHP = T["The enemy with most HP"];
+BINDING_NAME_UNITXPSP3WORLDBOSS = T["World Boss"];
+BINDING_NAME_UNITXPSP3NEXTMARKER = T["Next Target Marker"];
+BINDING_NAME_UNITXPSP3PREVIOUSMARKER = T["Previous Target Marker"];
+BINDING_NAME_UNITXPSP3NEXTENEMY = T["Next Enemy"];
+BINDING_NAME_UNITXPSP3PREVIOUSENEMY = T["Previous Enemy"];
+BINDING_NAME_UNITXPSP3NEXTMELEE = T["Next Enemy Prioritizing Melee"];
+BINDING_NAME_UNITXPSP3PREVIOUSMELEE = T["Previous Enemy Prioritizing Melee"];
+BINDING_HEADER_UNITXPSP3UTILITIES = T["UnitXP SP3 Utilities"];
+BINDING_NAME_UNITXPSP3RAISECAMERA = T["Raise Camera"];
+BINDING_NAME_UNITXPSP3LOWERCAMERA = T["Lower Camera"];
+BINDING_NAME_UNITXPSP3LEFTCAMERA = T["Left Camera"];
+BINDING_NAME_UNITXPSP3RIGHTCAMERA = T["Right Camera"];
+BINDING_NAME_UNITXPSP3RESETCAMERA = T["Reset Camera"];
+BINDING_NAME_UNITXPSP3TOGGLEMODERNNAMEPLATEDISTANCE = T["Toggle Proper Nameplates Behavior"];
+BINDING_NAME_UNITXPSP3TOGGLEPRIORITIZETARGETNAMEPLATE = T["Toggle Prioritize Target Nameplate"];
+BINDING_NAME_UNITXPSP3TOGGLEPRIORITIZEMARKEDNAMEPLATE = T["Toggle Prioritize Marked Nameplate"];
+
+local UNITXPSP3TOOLTIP = T["UnitXP SP3 is running"];
 
 local libIcon = LibStub("LibDBIcon-1.0");
 local libData = LibStub("LibDataBroker-1.1");
@@ -103,7 +105,7 @@ end
 
 local function UnitXP_SP3_combatTextSP3_debugText()
     local result, scene_isEnabled = UnitXP("combatTextSP3", "debugText");
-    UnitXP_SP3_Print("UnitXP_SP3 floating combat text debug: " .. result);
+    UnitXP_SP3_Print(string.format(T["UnitXP_SP3 floating combat text debug: %s"], result));
 end
 
 -- The events the taskbar flash and the sound notify on
@@ -214,11 +216,11 @@ local function wowStyleCritShown()
 end
 
 local sections = {{
-    title = "General",
+    title = T["General"],
     rows = {{
         kind = "check", key = "minimapButton",
-        label = "Show Minimap Button",
-        tip = "Show the minimap button, which opens this window",
+        label = T["Show Minimap Button"],
+        tip = T["Show the minimap button, which opens this window"],
         get = function()
             return not UnitXP_SP3_Icon.hide;
         end,
@@ -228,120 +230,120 @@ local sections = {{
         end
     }, {
         kind = "slider", key = "FPScap", cvar = "UXP_FPSCap", min = 0, max = 500, decimals = 0,
-        label = "FPS Cap",
-        tip = "Limit the frame rate while the game is in the foreground",
-        detail = "0 is no limit"
+        label = T["FPS Cap"],
+        tip = T["Limit the frame rate while the game is in the foreground"],
+        detail = T["0 is no limit"]
     }, {
         kind = "slider", key = "backgroundFPScap", cvar = "UXP_BackgroundFPSCap", min = 0, max = 500, decimals = 0,
-        label = "Background FPS Cap",
-        tip = "Limit the frame rate while the game is in the background",
-        detail = "0 is no limit"
+        label = T["Background FPS Cap"],
+        tip = T["Limit the frame rate while the game is in the background"],
+        detail = T["0 is no limit"]
     }, {
         kind = "check", key = "perfectScreenshot", cvar = "UXP_PerfectScreenshot",
-        label = "Perfect Screenshot",
-        tip = "Save screenshots as PNG files",
-        detail = "They are larger than the JPEG files, but lose no quality"
+        label = T["Perfect Screenshot"],
+        tip = T["Save screenshots as PNG files"],
+        detail = T["They are larger than the JPEG files, but lose no quality"]
     }, {
         kind = "check", key = "hideEXPtext", cvar = "UXP_HideEXPText",
-        label = "Hide EXP Text",
-        tip = "Hide the purple text that shows when you get experience"
+        label = T["Hide EXP Text"],
+        tip = T["Hide the purple text that shows when you get experience"]
     }, {
         kind = "check", key = "notify_flashTaskbarIcon", cvar = "UXP_NotifyFlash",
-        label = "Taskbar Notification",
-        tip = "Flash the taskbar icon when the game needs your attention",
-        detail = "While the game is in the background"
+        label = T["Taskbar Notification"],
+        tip = T["Flash the taskbar icon when the game needs your attention"],
+        detail = T["While the game is in the background"]
     }, {
         kind = "check", key = "notify_playSystemDefaultSound", cvar = "UXP_NotifySound",
-        label = "System Sound Notification",
-        tip = "Play the Windows default sound when the game needs your attention",
-        detail = "While the game is in the background"
+        label = T["System Sound Notification"],
+        tip = T["Play the Windows default sound when the game needs your attention"],
+        detail = T["While the game is in the background"]
     }}
 }, {
-    title = "Nameplates",
+    title = T["Nameplates"],
     rows = {{
         kind = "check", key = "modernNameplate", cvar = "UXP_ModernNameplateDistance",
-        label = "Proper Nameplates Occlusion",
-        tip = "A nameplate also needs a line of sight from the camera"
+        label = T["Proper Nameplates Occlusion"],
+        tip = T["A nameplate also needs a line of sight from the camera"]
     }, {
         kind = "check", key = "prioritizeTargetNameplate", cvar = "UXP_PrioritizeTargetNameplate",
-        label = "Prioritize Target Nameplate",
-        tip = "When you have a target, only its nameplate shows"
+        label = T["Prioritize Target Nameplate"],
+        tip = T["When you have a target, only its nameplate shows"]
     }, {
         kind = "check", key = "prioritizeMarkedNameplate", cvar = "UXP_PrioritizeMarkedNameplate",
-        label = "Prioritize Marked Nameplate",
-        tip = "When some enemies have raid marks, only their nameplates show"
+        label = T["Prioritize Marked Nameplate"],
+        tip = T["When some enemies have raid marks, only their nameplates show"]
     }, {
         kind = "check", key = "nameplateCombatFilter", cvar = "UXP_NameplateCombatFilter",
-        label = "Hide Healthy Nameplates",
-        tip = "Only the nameplates of units in combat, damaged or flagged for PvP show"
+        label = T["Hide Healthy Nameplates"],
+        tip = T["Only the nameplates of units in combat, damaged or flagged for PvP show"]
     }, {
         kind = "check", key = "hideCritterNameplate", cvar = "UXP_HideCritterNameplate",
-        label = "Hide Critter Nameplates",
-        tip = "A critter shows a nameplate only while it is in combat"
+        label = T["Hide Critter Nameplates"],
+        tip = T["A critter shows a nameplate only while it is in combat"]
     }, {
         kind = "check", key = "showInCombatNameplatesNearPlayer", cvar = "UXP_ShowInCombatNameplatesNearPlayer",
-        label = "Show In-combat Nameplates Nearby",
-        tip = "Nameplates of units in combat near you show, also through walls"
+        label = T["Show In-combat Nameplates Nearby"],
+        tip = T["Nameplates of units in combat near you show, also through walls"]
     }}
 }, {
-    title = "Camera",
+    title = T["Camera"],
     rows = {{
         kind = "check", key = "cameraOrganicSmooth", cvar = "UXP_CameraOrganicSmooth",
-        label = "Smooth Camera",
-        tip = "The camera eases into zoom, height and turns",
-        detail = "Unchecked, the camera moves to them at once"
+        label = T["Smooth Camera"],
+        tip = T["The camera eases into zoom, height and turns"],
+        detail = T["Unchecked, the camera moves to them at once"]
     }, {
         kind = "check", key = "cameraPinHeight", cvar = "UXP_CameraPinHeight",
-        label = "Pin Camera Height",
-        tip = "The camera keeps its height when you shapeshift"
+        label = T["Pin Camera Height"],
+        tip = T["The camera keeps its height when you shapeshift"]
     }, {
         kind = "check", key = "cameraFollowTarget", cvar = "UXP_CameraFollowTarget",
-        label = "Follow Target",
-        tip = "The camera turns to your target",
-        detail = "While the target is in sight and less than 50 yards away"
+        label = T["Follow Target"],
+        tip = T["The camera turns to your target"],
+        detail = T["While the target is in sight and less than 50 yards away"]
     }, {
         kind = "slider", key = "cameraHeight", cvar = "UXP_CameraVerticalDisplacement", min = -1, max = 4, decimals = 2,
-        label = "Height",
-        tip = "Raise or lower the camera"
+        label = T["Height"],
+        tip = T["Raise or lower the camera"]
     }, {
         kind = "slider", key = "cameraHorizontalDisplacement", cvar = "UXP_CameraHorizontalDisplacement", min = -4,
         max = 4, decimals = 2,
-        label = "Side",
-        tip = "Move the camera to the left or the right of your character"
+        label = T["Side"],
+        tip = T["Move the camera to the left or the right of your character"]
     }, {
         kind = "slider", key = "cameraPitch", cvar = "UXP_CameraPitch", min = 0, max = 0.3, decimals = 3, step = 0.005,
-        label = "Pitch",
-        tip = "Tilt the camera down"
+        label = T["Pitch"],
+        tip = T["Tilt the camera down"]
     }, {
         kind = "button", key = "resetCamera",
-        label = "Reset Camera",
+        label = T["Reset Camera"],
         click = function()
             UnitXP_SP3_resetCamera();
         end
     }}
 }, {
-    title = "Weather",
+    title = T["Weather"],
     rows = {{
         kind = "check", key = "weatherAlwaysClear", cvar = "UXP_WeatherNoRain",
-        label = "Disable Rain",
-        tip = "Stop rain and its sound",
-        detail = "Rain can decrease the frame rate a lot"
+        label = T["Disable Rain"],
+        tip = T["Stop rain and its sound"],
+        detail = T["Rain can decrease the frame rate a lot"]
     }, {
         kind = "check", key = "weatherNoSnow", cvar = "UXP_WeatherNoSnow",
-        label = "Disable Snow",
-        tip = "Stop snow"
+        label = T["Disable Snow"],
+        tip = T["Stop snow"]
     }, {
         kind = "check", key = "weatherNoSandstorm", cvar = "UXP_WeatherNoSandstorm",
-        label = "Disable Sandstorm",
-        tip = "Stop sandstorms and their sound"
+        label = T["Disable Sandstorm"],
+        tip = T["Stop sandstorms and their sound"]
     }}
 }, {
-    title = "Combat Text",
+    title = T["Combat Text"],
     rows = {{
         kind = "check", key = "combatTextSP3", cvar = "UXP_CombatText",
-        label = "Anti-aliased Combat Text",
-        tip = "Draw the floating combat text with a Windows font",
-        detail = "It needs d3dx9_43.dll from the DirectX End-User Runtime",
+        label = T["Anti-aliased Combat Text"],
+        tip = T["Draw the floating combat text with a Windows font"],
+        detail = T["It needs d3dx9_43.dll from the DirectX End-User Runtime"],
         set = function(on)
             setCVarOn("UXP_CombatText", on);
             local _, sceneEnabled = UnitXP("combatTextSP3", "debugText");
@@ -352,63 +354,63 @@ local sections = {{
     }, {
         kind = "slider", key = "combatTextSP3_fontSize", cvar = "UXP_CombatTextFontSize", min = 10, max = 100,
         decimals = 0, shown = combatTextShown,
-        label = "Size",
-        tip = "The size of the combat text"
+        label = T["Size"],
+        tip = T["The size of the combat text"]
     }, {
         kind = "slider", key = "combatTextSP3_nameplateHeight", cvar = "UXP_CombatTextHeight", min = 0, max = 256,
         decimals = 0, shown = combatTextShown,
-        label = "Elevation",
-        tip = "Raise or lower the combat text on enemies"
+        label = T["Elevation"],
+        tip = T["Raise or lower the combat text on enemies"]
     }, {
         kind = "text", key = "combatTextSP3_fontName", cvar = "UXP_CombatTextFont", letters = 64,
         shown = combatTextShown,
-        label = "Font",
-        tip = "The name of a Windows font",
-        detail = "Press Enter to set it"
+        label = T["Font"],
+        tip = T["The name of a Windows font"],
+        detail = T["Press Enter to set it"]
     }, {
         kind = "check", key = "wowStyleCrit", cvar = "UXP_WowStyleCrit", shown = combatTextShown,
-        label = "WoW-style Crits",
-        tip = "Crits grow, settle, and then float away",
-        detail = "Unchecked, they fade in and shake"
+        label = T["WoW-style Crits"],
+        tip = T["Crits grow, settle, and then float away"],
+        detail = T["Unchecked, they fade in and shake"]
     }, {
         kind = "slider", key = "critPeakScale", cvar = "UXP_CritPeakScale", min = 100, max = 500, decimals = 0,
         step = 5, shown = wowStyleCritShown,
-        label = "Crit Peak Size (%)",
-        tip = "How large a crit grows"
+        label = T["Crit Peak Size (%)"],
+        tip = T["How large a crit grows"]
     }, {
         kind = "slider", key = "critEndScale", cvar = "UXP_CritEndScale", min = 50, max = 300, decimals = 0, step = 5,
         shown = wowStyleCritShown,
-        label = "Crit End Size (%)",
-        tip = "The size a crit settles at"
+        label = T["Crit End Size (%)"],
+        tip = T["The size a crit settles at"]
     }, {
         kind = "slider", key = "critPopUpTime", cvar = "UXP_CritPopUpTime", min = 10, max = 1000, decimals = 0,
         step = 10, shown = wowStyleCritShown,
-        label = "Crit Grow Time (ms)",
-        tip = "How long a crit takes to grow"
+        label = T["Crit Grow Time (ms)"],
+        tip = T["How long a crit takes to grow"]
     }}
 }, {
-    title = "Targeting",
+    title = T["Targeting"],
     rows = {{
         kind = "check", key = "targetInCombatFilter", cvar = "UXP_TargetInCombatFilter",
-        label = "In-combat Filter",
-        tip = "While you are in combat, target a creature only when it is in combat too"
+        label = T["In-combat Filter"],
+        tip = T["While you are in combat, target a creature only when it is in combat too"]
     }, {
         kind = "slider", key = "targetFarRange", cvar = "UXP_TargetFarRange", min = 25, max = 61, decimals = 0,
-        label = "Far Range (yards)",
-        tip = "How far the targeting key bindings reach"
+        label = T["Far Range (yards)"],
+        tip = T["How far the targeting key bindings reach"]
     }, {
         kind = "slider", key = "targetRangeCone", cvar = "UXP_TargetRangeCone", min = 2, max = 100, decimals = 1,
-        label = "Range Cone",
-        tip = "The width of the cone in front of the camera that targeting picks from",
-        detail = "2 is the field of view of the camera. A larger value makes the cone narrower"
+        label = T["Range Cone"],
+        tip = T["The width of the cone in front of the camera that targeting picks from"],
+        detail = T["2 is the field of view of the camera. A larger value makes the cone narrower"]
     }, {
         kind = "slider", key = "behindThreshold", cvar = "UXP_BehindThreshold", min = 0, max = 3.14159, decimals = 2,
-        label = "Behind Angle (radians)",
-        tip = "How far behind a unit you must be for UnitXP(\"behind\") to be true",
-        detail = "1.57 is anywhere in the back half"
+        label = T["Behind Angle (radians)"],
+        tip = T["How far behind a unit you must be for UnitXP(\"behind\") to be true"],
+        detail = T["1.57 is anywhere in the back half"]
     }, {
         kind = "note",
-        label = "The targeting key bindings are in the Key Bindings menu."
+        label = T["The targeting key bindings are in the Key Bindings menu."]
     }}
 }};
 
@@ -720,7 +722,7 @@ local function UnitXP_SP3_buildWindow()
     local close = CreateFrame("Button", "xpsp3_buttonCancel_close", window, "GameMenuButtonTemplate");
     close:SetWidth(100);
     close:SetHeight(24);
-    close:SetText("Close");
+    close:SetText(T["Close"]);
     close:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -16, 16);
     close:SetScript("OnClick", function()
         PlaySound("gsTitleOptionExit");
@@ -803,7 +805,8 @@ local function UnitXP_SP3_OnEvent()
         original_CombatText_AddMessage = CombatText_AddMessage;
         CombatText_AddMessage = UnitXP_SP3_detoured_CombatText_AddMessage;
 
-        UnitXP_SP3_Print("UnitXP Service Pack 3 " .. UnitXP("version", "tag") .. " is loaded. It was built on " .. date("%d %b %Y", UnitXP("version", "coffTimeDateStamp")) .. ".");
+        UnitXP_SP3_Print(string.format(T["UnitXP Service Pack 3 %s is loaded. It was built on %s."],
+            UnitXP("version", "tag"), date("%d %b %Y", UnitXP("version", "coffTimeDateStamp"))));
 
         -- Chat Command
         SLASH_UNITXP1 = "/unitxp";
