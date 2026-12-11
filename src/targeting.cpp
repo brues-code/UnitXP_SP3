@@ -86,28 +86,32 @@ static vector<uint32_t> enemiesInCone() {
     return scan.enemies;
 }
 
-static mob_entity mob(uint32_t unit, float distance) {
-    mob_entity result{};
-    result.GUID = vanilla1121_unitGUID(unit);
-    result.distance = distance;
-    return result;
+// The enemies a targeting command picks from: those in the cone within range of the player, as ranged spells measure,
+// and in sight, or close enough to hit in melee, where the sight test can miss
+static vector<mob_entity> candidates(float range) {
+    const uint32_t player = playerUnit();
+
+    vector<mob_entity> mobs{};
+    for (uint32_t unit : enemiesInCone()) {
+        const float distance = unitDistance(player, unit, METER_RANGED);
+        if (distance <= range
+            && (unitInSight(player, unit) == 1 || unitDistance(player, unit, METER_MELEE_AUTOATTACK) < 5.0f)) {
+            mob_entity m{};
+            m.unit = unit;
+            m.GUID = vanilla1121_unitGUID(unit);
+            m.distance = distance;
+            mobs.push_back(m);
+        }
+    }
+    return mobs;
 }
 
 static bool closerThan(const mob_entity& a, const mob_entity& b) {
     return a.distance < b.distance;
 }
 
-bool targetNearestEnemy(float distanceLimit) {
-    const uint32_t player = playerUnit();
-
-    vector<mob_entity> mobs{};
-    for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit, METER_RANGED);
-        if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
-            mobs.push_back(mob(unit, distance));
-        }
-    }
-
+bool targetNearestEnemy(float range) {
+    const vector<mob_entity> mobs = candidates(range);
     if (mobs.empty()) {
         return false;
     }
@@ -115,22 +119,15 @@ bool targetNearestEnemy(float distanceLimit) {
     return true;
 }
 
-bool targetFarthestInCombatEnemy(float distanceLimit) {
-    const uint32_t player = playerUnit();
-    if (vanilla1121_unitInCombat(player) == false) {
+bool targetFarthestInCombatEnemy(float range) {
+    if (vanilla1121_unitInCombat(playerUnit()) == false) {
         return false;
     }
 
-    vector<mob_entity> mobs{};
-    for (uint32_t unit : enemiesInCone()) {
-        if (vanilla1121_objectType(unit) != OBJECT_TYPE_Unit || vanilla1121_unitInCombat(unit) == false) {
-            continue;
-        }
-        float distance = unitDistance(player, unit, METER_RANGED);
-        if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
-            mobs.push_back(mob(unit, distance));
-        }
-    }
+    vector<mob_entity> mobs = candidates(range);
+    mobs.erase(remove_if(mobs.begin(), mobs.end(), [](const mob_entity& m) {
+        return vanilla1121_objectType(m.unit) != OBJECT_TYPE_Unit || vanilla1121_unitInCombat(m.unit) == false;
+        }), mobs.end());
 
     if (mobs.empty()) {
         return false;
@@ -142,39 +139,23 @@ bool targetFarthestInCombatEnemy(float distanceLimit) {
     return true;
 }
 
-bool targetEnemyWithMostHP(float distanceLimit) {
-    const uint32_t player = playerUnit();
-
-    vector<mob_entity> mobs{};
-    for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit, METER_RANGED);
-        if (distance <= distanceLimit && unitInSight(player, unit) == 1) {
-            mob_entity m = mob(unit, distance);
-            m.currentHP = vanilla1121_unitCurrentHP(unit);
-            mobs.push_back(m);
-        }
-    }
-
+bool targetEnemyWithMostHP(float range) {
+    const vector<mob_entity> mobs = candidates(range);
     if (mobs.empty()) {
         return false;
     }
     auto lessHP = [](const mob_entity& a, const mob_entity& b) {
-        return a.currentHP < b.currentHP;
+        return vanilla1121_unitCurrentHP(a.unit) < vanilla1121_unitCurrentHP(b.unit);
         };
     vanilla1121_target(max_element(mobs.begin(), mobs.end(), lessHP)->GUID);
     return true;
 }
 
-bool targetWorldBoss(float distanceLimit) {
-    const uint32_t player = playerUnit();
-
-    vector<mob_entity> mobs{};
-    for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit, METER_RANGED);
-        if (distance <= distanceLimit && vanilla1121_unitClassification(unit) == CLASSIFICATION_WORLDBOSS) {
-            mobs.push_back(mob(unit, distance));
-        }
-    }
+bool targetWorldBoss(float range) {
+    vector<mob_entity> mobs = candidates(range);
+    mobs.erase(remove_if(mobs.begin(), mobs.end(), [](const mob_entity& m) {
+        return vanilla1121_unitClassification(m.unit) != CLASSIFICATION_WORLDBOSS;
+        }), mobs.end());
 
     if (mobs.empty()) {
         return false;
@@ -247,26 +228,17 @@ uint64_t selectPreviousMark(const uint64_t current, vector<mob_entity>& list, co
     return selectAfter(current, list);
 }
 
-bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
+bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction, float range) {
     if (!selectFunction) {
         return false;
     }
 
     uint64_t lastTarget = vanilla1121_targetGUID();
     if (lastTarget == 0) {
-        return targetNearestEnemy(targetingFarRange);
+        return targetNearestEnemy(range);
     }
 
-    const uint32_t player = playerUnit();
-
-    vector<mob_entity> list{};
-    for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit, METER_RANGED);
-        if (distance <= targetingFarRange && unitInSight(player, unit) == 1) {
-            list.push_back(mob(unit, distance));
-        }
-    }
-
+    vector<mob_entity> list = candidates(range);
     if (list.empty()) {
         return false;
     }
@@ -274,7 +246,7 @@ bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction) {
     return true;
 }
 
-bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, string priority) {
+bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, string priority, float range) {
     if (!selectFunction) {
         return false;
     }
@@ -291,11 +263,8 @@ bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, strin
         }
     }
 
-    const uint32_t player = playerUnit();
-
     vector<mob_entity> list{};
-    for (uint32_t unit : enemiesInCone()) {
-        mob_entity m = mob(unit, unitDistance(player, unit, METER_RANGED));
+    for (mob_entity m : candidates(range)) {
         m.targetMark = vanilla1121_getTargetMark(m.GUID);
         if (m.targetMark > 0 && markInList(m.targetMark, priorityList) < priorityList.size()) {
             list.push_back(m);
@@ -317,49 +286,37 @@ static void keepClosest(vector<mob_entity>& list, size_t limit) {
     }
 }
 
-bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction) {
+bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction, float range) {
     if (!selectFunction) {
         return false;
     }
 
     uint64_t lastTarget = vanilla1121_targetGUID();
     if (lastTarget == 0) {
-        return targetNearestEnemy(targetingFarRange);
+        return targetNearestEnemy(range);
     }
-
-    const uint32_t player = playerUnit();
 
     vector<mob_entity> meleeRange{};
     vector<mob_entity> chargeRange{};
     vector<mob_entity> farRange{};
-    for (uint32_t unit : enemiesInCone()) {
-        float distance = unitDistance(player, unit, METER_RANGED);
-        if (distance > targetingFarRange) {
-            continue;
+    for (const mob_entity& m : candidates(range)) {
+        if (m.distance <= 8.0f) {
+            meleeRange.push_back(m);
         }
-
-        bool inSight = unitInSight(player, unit) == 1;
-        if (distance <= 8.0f) {
-            if (inSight || unitDistance(player, unit, METER_MELEE_AUTOATTACK) < 5.0f) {
-                meleeRange.push_back(mob(unit, distance));
-            }
+        else if (m.distance <= 25.0f) {
+            chargeRange.push_back(m);
         }
-        else if (distance <= 25.0f) {
-            if (inSight) {
-                chargeRange.push_back(mob(unit, distance));
-            }
-        }
-        else if (distance < targetingFarRange && inSight) {
-            farRange.push_back(mob(unit, distance));
+        else {
+            farRange.push_back(m);
         }
     }
 
     keepClosest(chargeRange, 3);
     keepClosest(farRange, 5);
 
-    for (vector<mob_entity>* range : { &meleeRange, &chargeRange, &farRange }) {
-        if (range->empty() == false) {
-            vanilla1121_target(selectFunction(lastTarget, *range));
+    for (vector<mob_entity>* band : { &meleeRange, &chargeRange, &farRange }) {
+        if (band->empty() == false) {
+            vanilla1121_target(selectFunction(lastTarget, *band));
             return true;
         }
     }

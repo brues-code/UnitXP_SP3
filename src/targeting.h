@@ -6,9 +6,9 @@
 
 
 struct mob_entity {
+    uint32_t unit = 0;
     uint64_t GUID = 0;
     float distance = -1.0f;
-    double currentHP = -1.0f;
     int targetMark = -1;
 };
 
@@ -28,16 +28,16 @@ extern float targetingFarRange;
 // meter, center too when it is one; -1 when center is not a unit or a player
 int countEnemiesAround(uint32_t center, float range, distanceMeters meter);
 
-// Return true when found a target
-bool targetNearestEnemy(float distanceLimit);
-// The farthest creature that fights, in sight and within distanceLimit, picked only while the player fights; the
-// target stays when there is none
-bool targetFarthestInCombatEnemy(float distanceLimit);
-bool targetEnemyWithMostHP(float distanceLimit);
-bool targetWorldBoss(float distanceLimit);
-bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction);
-bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction);
-bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, std::string priority);
+// Each command picks from the enemies in the targeting cone within range yards of the player, as ranged spells
+// measure, and in sight or in melee reach; each returns true when it found a target
+bool targetNearestEnemy(float range);
+// The farthest creature that fights, picked only while the player fights; the target stays when there is none
+bool targetFarthestInCombatEnemy(float range);
+bool targetEnemyWithMostHP(float range);
+bool targetWorldBoss(float range);
+bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction, float range);
+bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction, float range);
+bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, std::string priority, float range);
 
 // Select mobs sorted by GUID
 uint64_t selectNext(uint64_t current, std::vector<struct mob_entity>& list);

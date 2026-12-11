@@ -149,19 +149,18 @@ static float rangeAt(void* L, int index, float fallback) {
 
 // UnitXP("target", ...): whether it found a target, for the ones that look for one
 static const Commands targetCommands = {
-    // A range in yards may follow; no limit otherwise
-    { "nearestEnemy", [](void* L) { return pushBoolean(L, targetNearestEnemy(rangeAt(L, 3, FLT_MAX))); } },
-    { "nextEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectNext)); } },
-    { "previousEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectPrevious)); } },
-    { "nextEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectNext)); } },
-    { "previousEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectPrevious)); } },
-    // The marks to cycle through may follow, such as "8712"; every mark otherwise
-    { "nextMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectNextMark, hasString(L, 3) ? lua_tostring(L, 3) : "")); } },
-    { "previousMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectPreviousMark, hasString(L, 3) ? lua_tostring(L, 3) : "")); } },
-    // A range in yards may follow; the far range otherwise
+    // A range in yards may follow, after the marks for the marked-enemy commands; the far range otherwise
+    { "nearestEnemy", [](void* L) { return pushBoolean(L, targetNearestEnemy(rangeAt(L, 3, targetingFarRange))); } },
     { "farthestInCombat", [](void* L) { return pushBoolean(L, targetFarthestInCombatEnemy(rangeAt(L, 3, targetingFarRange))); } },
-    { "mostHP", [](void* L) { return pushBoolean(L, targetEnemyWithMostHP(targetingFarRange)); } },
-    { "worldBoss", [](void* L) { return pushBoolean(L, targetWorldBoss(FLT_MAX)); } },
+    { "mostHP", [](void* L) { return pushBoolean(L, targetEnemyWithMostHP(rangeAt(L, 3, targetingFarRange))); } },
+    { "worldBoss", [](void* L) { return pushBoolean(L, targetWorldBoss(rangeAt(L, 3, targetingFarRange))); } },
+    { "nextEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectNext, rangeAt(L, 3, targetingFarRange))); } },
+    { "previousEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectPrevious, rangeAt(L, 3, targetingFarRange))); } },
+    { "nextEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectNext, rangeAt(L, 3, targetingFarRange))); } },
+    { "previousEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectPrevious, rangeAt(L, 3, targetingFarRange))); } },
+    // The marks to cycle through come first, such as "8712"; every mark when they are "" or absent
+    { "nextMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectNextMark, hasString(L, 3) ? lua_tostring(L, 3) : "", rangeAt(L, 4, targetingFarRange))); } },
+    { "previousMarkedEnemyInCycle", [](void* L) { return pushBoolean(L, targetMarkedEnemyInCycle(&selectPreviousMark, hasString(L, 3) ? lua_tostring(L, 3) : "", rangeAt(L, 4, targetingFarRange))); } },
     { "rangeCone", [](void* L) {
         setFromNumber(L, 3, "UXP_TargetRangeCone");
         return pushNumber(L, targetingRangeCone);
