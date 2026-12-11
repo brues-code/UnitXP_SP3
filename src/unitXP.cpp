@@ -154,6 +154,7 @@ static const Commands targetCommands = {
     { "farthestInCombat", [](void* L) { return pushBoolean(L, targetFarthestInCombatEnemy(rangeAt(L, 3, targetingFarRange))); } },
     { "mostHP", [](void* L) { return pushBoolean(L, targetEnemyWithMostHP(rangeAt(L, 3, targetingFarRange))); } },
     { "worldBoss", [](void* L) { return pushBoolean(L, targetWorldBoss(rangeAt(L, 3, targetingFarRange))); } },
+    { "looseEnemy", [](void* L) { return pushBoolean(L, targetLooseEnemy(rangeAt(L, 3, targetingFarRange))); } },
     { "nextEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectNext, rangeAt(L, 3, targetingFarRange))); } },
     { "previousEnemyInCycle", [](void* L) { return pushBoolean(L, targetEnemyInCycle(&selectPrevious, rangeAt(L, 3, targetingFarRange))); } },
     { "nextEnemyConsideringDistance", [](void* L) { return pushBoolean(L, targetEnemyConsideringDistance(&selectNext, rangeAt(L, 3, targetingFarRange))); } },

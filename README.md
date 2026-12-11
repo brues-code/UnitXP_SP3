@@ -175,11 +175,12 @@ These commands give `nil` when a unit does not exist.
 
 ### Targeting
 
-`UnitXP("target", command [, range])` gives `true` when it found a target. The commands are `"nearestEnemy"`, `"farthestInCombat"`, `"mostHP"`, `"worldBoss"`, `"nextEnemyInCycle"`, `"previousEnemyInCycle"`, `"nextEnemyConsideringDistance"`, `"previousEnemyConsideringDistance"`, `"nextMarkedEnemyInCycle"` and `"previousMarkedEnemyInCycle"`.
+`UnitXP("target", command [, range])` gives `true` when it found a target. The commands are `"nearestEnemy"`, `"farthestInCombat"`, `"mostHP"`, `"worldBoss"`, `"looseEnemy"`, `"nextEnemyInCycle"`, `"previousEnemyInCycle"`, `"nextEnemyConsideringDistance"`, `"previousEnemyConsideringDistance"`, `"nextMarkedEnemyInCycle"` and `"previousMarkedEnemyInCycle"`.
 
 Each command selects from the same enemies. An enemy must be in the targeting cone, within the range, and in your line of sight. An enemy in melee range does not need line of sight. The range is in yards and the default is `UXP_TargetFarRange`. For example, `UnitXP("target", "nearestEnemy", 8)` targets the nearest enemy within 8 yards.
 
 - `"farthestInCombat"` selects only creatures that are in combat, and only when you are in combat.
+- `"looseEnemy"` selects the nearest creature that is in combat and attacks a unit that is not you. Use it to find a creature to taunt. If your target is such a creature, the command selects the next one.
 - The two marked-enemy commands take an order of raid marks as the third argument and the range as the fourth argument. For example, `UnitXP("target", "nextMarkedEnemyInCycle", "87", 30)` selects skull, then cross, within 30 yards. If the order is `""` or missing, the order is skull to star.
 
 ### Combat text

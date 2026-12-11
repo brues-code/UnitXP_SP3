@@ -35,6 +35,7 @@ bool targetNearestEnemy(float range);
 bool targetFarthestInCombatEnemy(float range);
 bool targetEnemyWithMostHP(float range);
 bool targetWorldBoss(float range);
+bool targetLooseEnemy(float range);
 bool targetEnemyConsideringDistance(MOB_SELECTFUNCTION selectFunction, float range);
 bool targetEnemyInCycle(MOB_SELECTFUNCTION selectFunction, float range);
 bool targetMarkedEnemyInCycle(MOB_SELECTFUNCTION_WITH_MARK selectFunction, std::string priority, float range);

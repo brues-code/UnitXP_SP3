@@ -151,28 +151,44 @@ bool targetEnemyWithMostHP(float range) {
     return true;
 }
 
-bool targetWorldBoss(float range) {
-    vector<mob_entity> mobs = candidates(range);
-    mobs.erase(remove_if(mobs.begin(), mobs.end(), [](const mob_entity& m) {
-        return vanilla1121_unitClassification(m.unit) != CLASSIFICATION_WORLDBOSS;
-        }), mobs.end());
-
+// Targets the nearest of mobs, or the next one after the target when the target is one of them, so that each call
+// moves on to another
+static bool targetNearestThenNext(vector<mob_entity>& mobs) {
     if (mobs.empty()) {
         return false;
     }
 
-    uint64_t lastTarget = vanilla1121_targetGUID();
-    bool lastTargetIsBoss = any_of(mobs.begin(), mobs.end(), [lastTarget](const mob_entity& m) {
+    const uint64_t lastTarget = vanilla1121_targetGUID();
+    const bool lastTargetIsOne = any_of(mobs.begin(), mobs.end(), [lastTarget](const mob_entity& m) {
         return m.GUID == lastTarget;
         });
 
-    if (lastTarget == 0 || lastTargetIsBoss == false) {
+    if (lastTarget == 0 || lastTargetIsOne == false) {
         vanilla1121_target(min_element(mobs.begin(), mobs.end(), closerThan)->GUID);
     }
     else {
         vanilla1121_target(selectNext(lastTarget, mobs));
     }
     return true;
+}
+
+bool targetWorldBoss(float range) {
+    vector<mob_entity> mobs = candidates(range);
+    mobs.erase(remove_if(mobs.begin(), mobs.end(), [](const mob_entity& m) {
+        return vanilla1121_unitClassification(m.unit) != CLASSIFICATION_WORLDBOSS;
+        }), mobs.end());
+    return targetNearestThenNext(mobs);
+}
+
+bool targetLooseEnemy(float range) {
+    const uint64_t player = vanilla1121_playerGUID();
+    vector<mob_entity> mobs = candidates(range);
+    mobs.erase(remove_if(mobs.begin(), mobs.end(), [player](const mob_entity& m) {
+        const uint64_t victim = vanilla1121_unitTargetGUID(m.unit);
+        return vanilla1121_objectType(m.unit) != OBJECT_TYPE_Unit || vanilla1121_unitInCombat(m.unit) == false
+            || victim == 0 || victim == player;
+        }), mobs.end());
+    return targetNearestThenNext(mobs);
 }
 
 // Return the mark's order in list
