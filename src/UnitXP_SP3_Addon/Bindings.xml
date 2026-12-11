@@ -16,6 +16,10 @@
 		UnitXP("target", "worldBoss");
 	</Binding>
 
+	<Binding name="UNITXPSP3LOOSEENEMY">
+		UnitXP("target", "looseEnemy");
+	</Binding>
+
 	<Binding name="UNITXPSP3NEXTMARKER">
 		UnitXP("target", "nextMarkedEnemyInCycle");
 	</Binding>

@@ -6,6 +6,7 @@ UnitXP_SP3_translation["ruRU"] = {
     ["Farthest Enemy In Combat"] = "Самый дальний враг в бою",
     ["The enemy with most HP"] = "Враг с наибольшим количеством здоровья",
     ["World Boss"] = "Мировой босс",
+    ["Loose Enemy"] = "Враг, атакующий не вас",
     ["Next Target Marker"] = "Следующая метка цели",
     ["Previous Target Marker"] = "Предыдущая метка цели",
     ["Next Enemy"] = "Следующий враг",

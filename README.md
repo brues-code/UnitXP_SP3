@@ -69,16 +69,17 @@ Crits have two styles:
 
 ### Targeting
 
-UnitXP_SP3 adds key bindings for targeting. Each one picks an enemy that you can attack, that is alive, and that is in front of the camera:
+UnitXP_SP3 adds key bindings for targeting. Each one picks an enemy that you can attack and that is alive. The enemy must be in front of the camera, within **Far Range**, and in your line of sight. An enemy in melee range does not need line of sight.
 
 | Key binding | Target |
 |---|---|
 | Nearest Enemy | The nearest enemy. |
-| Farthest Enemy In Combat | The farthest enemy in combat, in sight and in range. It works only when you are in combat. |
-| The enemy with most HP | The enemy with the most health, in sight and in range. |
+| Farthest Enemy In Combat | The farthest enemy in combat. It works only when you are in combat. |
+| The enemy with most HP | The enemy with the most health. |
 | World Boss | The nearest world boss. Press again to go to the next world boss. |
+| Loose Enemy | The nearest creature in combat that attacks a unit that is not you. Use it to find a creature to taunt. Press again to go to the next one. |
 | Next / Previous Target Marker | The next or previous enemy with a raid mark. |
-| Next / Previous Enemy | The next or previous enemy in sight and in range. |
+| Next / Previous Enemy | The next or previous enemy. |
 | Next / Previous Enemy Prioritizing Melee | The next or previous enemy in melee range. If there is no enemy in melee range, the enemies in charge range, then the enemies in far range. |
 
 When you are in combat, the key bindings pick a creature only when it is also in combat. Players are not filtered. **In-combat Filter** turns this filter on and off.
