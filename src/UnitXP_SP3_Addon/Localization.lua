@@ -1,27 +1,14 @@
 -- UnitXP SP3 localization
--- pfUI-style source-string keys with per-key fallback to enUS.
+-- The English text is the key. A locale's table gives its translations; a key it does not translate shows as is.
 
 UnitXP_SP3_translation = {}
 
 function UnitXP_SP3_GetTranslation()
-    local registry = UnitXP_SP3_translation;
-    local activeLocale = "enUS";
-
-    if GetLocale ~= nil then
-        activeLocale = GetLocale() or activeLocale;
-    end
-
-    local active = registry[activeLocale] or registry["enUS"] or {};
-    local fallback = registry["enUS"] or {};
+    local active = UnitXP_SP3_translation[GetLocale()] or {};
 
     return setmetatable(active, {
         __index = function(_, key)
-            local fallbackValue = rawget(fallback, key);
-            if fallbackValue ~= nil then
-                return fallbackValue;
-            end
-
-            return tostring(key);
+            return key;
         end
     });
 end

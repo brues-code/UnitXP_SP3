@@ -534,9 +534,11 @@ function UnitXP_SP3_lowerCameraHeight()
     UnitXP_SP3_stepCamera("cameraVerticalDisplacement", "UXP_CameraVerticalDisplacement", -0.11);
 end
 
--- A label on the left of a row
+-- A label on the left of a row, wrapped to stay clear of the widget that starts 160 to the right
 local function UnitXP_SP3_rowLabel(frame, text)
     local label = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall");
+    label:SetWidth(150);
+    label:SetJustifyH("LEFT");
     label:SetText(text);
     label:SetPoint("LEFT", frame, "LEFT", 6, 0);
     return label;
