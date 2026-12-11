@@ -136,6 +136,19 @@ static int dispatch(const Commands& commands, void* L, int index) {
     return command != commands.end() ? command->second(L) : -1;
 }
 
+// The meter named at index, or fallback when the call names none it knows
+static distanceMeters meterAt(void* L, int index, distanceMeters fallback) {
+    static const unordered_map<string, distanceMeters> meters = {
+        { "ranged", METER_RANGED },
+        { "meleeAutoAttack", METER_MELEE_AUTOATTACK },
+        { "AoE", METER_AOE },
+        { "chains", METER_CHAINS },
+        { "Gaussian", METER_GAUSSIAN },
+    };
+    auto meter = meters.find(lua_gettop(L) >= index ? lua_tostring(L, index) : "");
+    return meter != meters.end() ? meter->second : fallback;
+}
+
 // UnitXP("target", ...): whether it found a target, for the ones that look for one
 static const Commands targetCommands = {
     { "nearestEnemy", [](void* L) { return pushBoolean(L, targetNearestEnemy(FLT_MAX)); } },
@@ -233,15 +246,18 @@ static const Commands commands = {
         if (lua_gettop(L) < 3) {
             return -1;
         }
-        static const unordered_map<string, distanceMeters> meters = {
-            { "meleeAutoAttack", METER_MELEE_AUTOATTACK },
-            { "AoE", METER_AOE },
-            { "chains", METER_CHAINS },
-            { "Gaussian", METER_GAUSSIAN },
-        };
-        auto meter = meters.find(lua_gettop(L) >= 4 ? lua_tostring(L, 4) : "");
-        const float distance = UnitXP_distanceBetween(lua_tostring(L, 2), lua_tostring(L, 3), meter != meters.end() ? meter->second : METER_RANGED);
+        const float distance = UnitXP_distanceBetween(lua_tostring(L, 2), lua_tostring(L, 3), meterAt(L, 4, METER_RANGED));
         return distance >= 0 ? pushNumber(L, distance) : pushNil(L);
+    } },
+    // UnitXP("enemiesAround", unit, yards [, meter]): measured as area spells measure unless a meter follows; nil when
+    // the unit is missing
+    { "enemiesAround", [](void* L) {
+        if (hasNumber(L, 3) == false) {
+            return -1;
+        }
+        const int count = countEnemiesAround(vanilla1121_unitObject(vanilla1121_unitGUID(lua_tostring(L, 2))),
+            static_cast<float>(lua_tonumber(L, 3)), meterAt(L, 4, METER_AOE));
+        return count >= 0 ? pushNumber(L, count) : pushNil(L);
     } },
     { "behind", [](void* L) { return lua_gettop(L) < 3 ? -1 : pushTest(L, UnitXP_behind(lua_tostring(L, 2), lua_tostring(L, 3))); } },
     { "behindThreshold", [](void* L) {

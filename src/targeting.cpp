@@ -26,28 +26,53 @@ struct EnemyScan {
     vector<uint32_t> enemies{};
 };
 
-// Keeps an enemy the targeting commands may pick: a player, or a creature no player controls, that the
-// player can attack, alive, not a critter out of combat, inside the targeting cone and, while the player
-// fights with the in-combat filter on, a creature only when it fights too.
+// An enemy: a player, or a creature no player controls, that the player can attack, alive and not a critter
+// out of combat
+static bool isEnemy(uint32_t unit) {
+    return (vanilla1121_objectType(unit) == OBJECT_TYPE_Player || vanilla1121_unitIsControlledByPlayer(unit) == 0)
+        && vanilla1121_unitCanBeAttacked(unit) == 1
+        && vanilla1121_unitIsDead(unit) == 0
+        && (vanilla1121_unitInCombat(unit) || vanilla1121_unitCreatureType(unit) != 8);
+}
+
+// Keeps an enemy the targeting commands may pick: one inside the targeting cone and, while the player fights
+// with the in-combat filter on, a creature only when it fights too.
 static int __fastcall collectEnemy(void* context, void* edx, uint64_t guid) {
     auto& scan = *static_cast<EnemyScan*>(context);
     // Only units and players, which have a position (issue #5: other objects on battlegrounds have none)
     const uint32_t unit = vanilla1121_unitObject(guid);
-    if (unit == 0) {
-        return 1;
-    }
-    const int type = vanilla1121_objectType(unit);
-
-    const bool inCombat = vanilla1121_unitInCombat(unit);
-    if ((type == OBJECT_TYPE_Player || vanilla1121_unitIsControlledByPlayer(unit) == 0)
-        && vanilla1121_unitCanBeAttacked(unit) == 1
-        && vanilla1121_unitIsDead(unit) == 0
-        && (inCombat || vanilla1121_unitCreatureType(unit) != 8)
+    if (unit != 0
+        && isEnemy(unit)
         && inViewingFrustum(vanilla1121_unitPosition(unit), targetingRangeCone)
-        && (targetingInCombatFilter == false || type != OBJECT_TYPE_Unit || scan.playerInCombat == false || inCombat)) {
+        && (targetingInCombatFilter == false || vanilla1121_objectType(unit) != OBJECT_TYPE_Unit || scan.playerInCombat == false || vanilla1121_unitInCombat(unit))) {
         scan.enemies.push_back(unit);
     }
     return 1;
+}
+
+struct NearbyScan {
+    uint32_t center = 0;
+    float range = 0.0f;
+    distanceMeters meter = METER_AOE;
+    int count = 0;
+};
+
+static int __fastcall countNearbyEnemy(void* context, void* edx, uint64_t guid) {
+    auto& scan = *static_cast<NearbyScan*>(context);
+    const uint32_t unit = vanilla1121_unitObject(guid);
+    if (unit != 0 && isEnemy(unit) && unitDistance(scan.center, unit, scan.meter) <= scan.range) {
+        ++scan.count;
+    }
+    return 1;
+}
+
+int countEnemiesAround(uint32_t center, float range, distanceMeters meter) {
+    if (vanilla1121_isUnit(center) == false) {
+        return -1;
+    }
+    NearbyScan scan{ center, range, meter };
+    p_enumObjects(&countNearbyEnemy, &scan);
+    return scan.count;
 }
 
 static uint32_t playerUnit() {

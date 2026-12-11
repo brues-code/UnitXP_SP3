@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "distanceBetween.h"
+
 
 struct mob_entity {
     uint64_t GUID = 0;
@@ -21,6 +23,10 @@ extern bool targetingInCombatFilter;
 
 // The far range of some of targeting functions
 extern float targetingFarRange;
+
+// How many enemies, as the targeting commands take them but in every direction, are within range of center by the
+// meter, center too when it is one; -1 when center is not a unit or a player
+int countEnemiesAround(uint32_t center, float range, distanceMeters meter);
 
 // Return true when found a target
 bool targetNearestEnemy(float distanceLimit);

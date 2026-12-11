@@ -169,6 +169,7 @@ local hasUnitXP = pcall(UnitXP, "nop", "nop")
   - `"Gaussian"`: the straight distance between the two positions.
 - `UnitXP("inSight", unit1, unit2)` gives `true` when the two units see each other, and `false` when they do not. `"camera"` as `unit1` asks about the camera.
 - `UnitXP("behind", unit1, unit2)` gives `true` when `unit1` is behind `unit2`, and `false` when it is not. `UXP_BehindThreshold` sets the angle.
+- `UnitXP("enemiesAround", unit, yards [, meter])` gives the number of enemies within `yards` of the unit, in all directions. An enemy is a player or a creature that you can attack, and that is alive. A creature that a player controls, such as a pet or a totem, is not an enemy, and a critter is an enemy only in combat. If the unit is an enemy, it is in the count. The meter is one of the meters of `distanceBetween`. The default is `"AoE"`. For example, `UnitXP("enemiesAround", "player", 10)` counts the enemies that Arcane Explosion hits, and `UnitXP("enemiesAround", "target", 8)` counts the enemies near your target.
 
 These commands give `nil` when a unit does not exist.
 
