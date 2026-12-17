@@ -2,6 +2,7 @@
 ## Title: UnitXP SP3 Lua Addon
 ## Notes: Menu to control UnitXP SP3 mod
 ## Notes-ruRU: Меню управления модом UnitXP SP3
+## Notes-zhCN: 用于控制 UnitXP SP3 模组的菜单
 ## Author: allfox and thankful community
 ## DefaultState: enabled
 ## OptionalDeps: none
@@ -14,4 +15,5 @@ libs\LibDataBroker-1.1.lua
 libs\LibDBIcon-1.0.lua
 Localization.lua
 env\translations_ruRU.lua
+env\translations_zhCN.lua
 UnitXP_SP3_Addon.lua
