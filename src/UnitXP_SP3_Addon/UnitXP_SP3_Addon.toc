@@ -7,13 +7,8 @@
 ## DefaultState: enabled
 ## OptionalDeps: none
 ## SavedVariables: UnitXP_SP3_Addon, UnitXP_SP3_Icon
-libs\LibStub.lua
-libs\AceCore-3.0.lua
-libs\AceHook-3.0.lua
-libs\CallbackHandler-1.0.lua
-libs\LibDataBroker-1.1.lua
-libs\LibDBIcon-1.0.lua
 Localization.lua
+MinimapButton.lua
 env\translations_ruRU.lua
 env\translations_zhCN.lua
 UnitXP_SP3_Addon.lua
