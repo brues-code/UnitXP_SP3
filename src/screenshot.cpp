@@ -4,9 +4,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <utility>
-#include <thread>
+#include <memory>
 #include <filesystem>
 #include <cstdio>
+#include <process.h>
 
 #include "screenshot.h"
 #include "hooks.h"
@@ -24,7 +25,16 @@ SCREENSHOT_FILETYPE screenshot_filetype = SCREENSHOT_FILETYPE::jpg;
 static const int bpp = 3;
 static const int quality = 95;
 
-static void threadedScreenshot(uint8_t* const data, const int width, const int height, const std::string fileName, const SCREENSHOT_FILETYPE fileType) {
+// What the writer thread needs: the image copy, which it frees, and where to write it
+struct ScreenshotJob {
+    uint8_t* data;
+    int width;
+    int height;
+    std::string fileName;
+    SCREENSHOT_FILETYPE fileType;
+};
+
+static void threadedScreenshot(uint8_t* const data, const int width, const int height, const std::string& fileName, const SCREENSHOT_FILETYPE fileType) {
     // The idea of using another thread to process/write file is contributed by MarcelineVQ
     // It adds a full image copy. However as memcpy() is done in memory, it still result in better responsiveness
 
@@ -46,6 +56,14 @@ static void threadedScreenshot(uint8_t* const data, const int width, const int h
     }
 
     delete[] data;
+}
+
+// A CRT thread rather than std::thread: the STL's thread code calls GetSystemTimePreciseAsFileTime
+// since VS 2026, which Windows 7 lacks, so the DLL would not load there (issue #8)
+static unsigned __stdcall screenshotThread(void* arg) {
+    std::unique_ptr<ScreenshotJob> job(static_cast<ScreenshotJob*>(arg));
+    threadedScreenshot(job->data, job->width, job->height, job->fileName, job->fileType);
+    return 0;
 }
 
 static int __fastcall detoured_tgaSave(uint32_t self, void* edx, char* TGAfilename) {
@@ -114,16 +132,18 @@ static int __fastcall detoured_tgaSave(uint32_t self, void* edx, char* TGAfilena
     }
     std::memcpy(data, reinterpret_cast<void*>(tgaDataAddr), s);
 
-    try {
-        std::thread t(threadedScreenshot, data, width, height, writeTo.u8string(), screenshot_filetype);
-        if (t.joinable()) {
-            t.detach();
-        }
-    }
-    catch (...) {
+    ScreenshotJob* job = new (std::nothrow) ScreenshotJob{ data, width, height, writeTo.u8string(), screenshot_filetype };
+    if (job == nullptr) {
         delete[] data;
         return p_original_tgaSave(self, edx, TGAfilename);
     }
+    HANDLE thread = reinterpret_cast<HANDLE>(_beginthreadex(NULL, 0, &screenshotThread, job, 0, NULL));
+    if (thread == NULL) {
+        delete job;
+        delete[] data;
+        return p_original_tgaSave(self, edx, TGAfilename);
+    }
+    CloseHandle(thread);
 
     // We don't wait for the new thread to work so we don't know the result. Return 1 anyway.
     return 1;
