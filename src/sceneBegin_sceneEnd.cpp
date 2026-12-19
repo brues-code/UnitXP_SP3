@@ -12,6 +12,7 @@
 #include "utf8_to_utf16.h"
 #include "Vanilla1121_functions.h"
 #include "hooks.h"
+#include "worldTextSpell.h"
 
 // The fallback face's fonts, and the selected face's, which draw the texts it has every glyph of
 static worldText::FontSet scene_fallbackFonts{};
@@ -69,6 +70,7 @@ bool scene_needRebuildSprite = false;
 bool scene_spriteOnLost = false;
 bool scene_isEnabled = false;
 bool scene_hideEXPtext = false;
+bool scene_schoolColors = false;
 int scene_fontSize = 36;
 // ChatGPT: Microsoft YaHei is an Unicode font and it exists even on English Windows Vista
 const static std::string scene_fallbackFontName{ u8"Microsoft YaHei" };
@@ -330,11 +332,15 @@ static void __fastcall detoured_sceneBegin(uint32_t CGxDevice, void* edx, uint32
 
     if (ret == 0x5a1a27) {
         // We are at right after IDirect3DDevice9::Present()
-        // Leaving the world releases the fonts and the sprite; the first frame back in it builds them again
+        // Leaving the world releases the fonts and the sprite, and drops the texts, whose units and rank badges go
+        // with it; the first frame back in it builds the fonts and the sprite again
         static bool wasInWorld = false;
         const bool inWorld = vanilla1121_inWorld();
         if (wasInWorld && inWorld == false) {
             scene_unload();
+            floatingTexts.clear();
+            smallFloatingTexts.clear();
+            critsGroups.clear();
         }
         wasInWorld = inWorld;
 
@@ -514,14 +520,29 @@ static void sortAddNewFloatingText(worldText::Floating& newText, std::list<world
     makeRoomFor(newText, secondListToCheck);
 }
 
+// The icon of a text of the client's: the honor text's rank badge, else its spell's icon while spell icons are on
+static worldText::Icon scene_textIcon(int type, const uint32_t* icon, uint32_t spell) {
+    if (type == 5) {
+        return icon != NULL ? worldText::rankBadge(*icon) : worldText::Icon{};
+    }
+    return worldText::spellIcons ? worldTextSpell_icon(spell) : worldText::Icon{};
+}
+
 // PLAYERNAMEDESC::AddWorldText 0x6c73f0: void __thiscall (PLAYERNAMEDESC* this, uint32_t category, const char* text, const uint32_t* color, const uint32_t* icon)
-// A null color takes the category's default colour. A colour is 0xAARRGGBB.
+// A null color takes the category's default colour. A colour is 0xAARRGGBB; the client copies it.
 typedef void(__fastcall* ADDWORLDTEXT)(uint32_t self, void* edx, int type, char const* text, const uint32_t* color, const uint32_t* icon);
 static ADDWORLDTEXT p_original_createWorldText = NULL;
 bool scene_useXP3combatText = false;
 static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int type, char const* text, const uint32_t* color, const uint32_t* icon) {
     if (scene_hideEXPtext && type == 4) {
         return;
+    }
+
+    // A spell's text takes its school's colour, in the client's text as in ours
+    const uint32_t spell = worldTextSpell_current();
+    uint32_t schoolColor = 0;
+    if (scene_schoolColors && worldTextSpell_schoolColor(spell, schoolColor)) {
+        color = &schoolColor;
     }
 
     // The client draws the text itself while ours is off or not ready
@@ -566,8 +587,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
     case 4:
     case 5:
     {
-        const uint32_t rankBadge = type == 5 && icon != NULL ? *icon : 0;
-        worldText::Floating newText(std::move(wideText), stickToGUID, r, g, b, 255, worldText::up, fonts.normal, scene_sprite, serif, rankBadge);
+        worldText::Floating newText(std::move(wideText), stickToGUID, r, g, b, 255, worldText::up, fonts.normal, scene_sprite, serif, scene_textIcon(type, icon, spell));
         sortAddNewFloatingText(newText, floatingTexts, smallFloatingTexts);
         return;
     }
@@ -579,7 +599,7 @@ static void __fastcall detoured_createWorldText(uint32_t self, void* edx, int ty
             it = critsGroups.insert({ stickToGUID, newGroup }).first;
         }
 
-        it->second.add(std::move(wideText), r, g, b, 255);
+        it->second.add(std::move(wideText), r, g, b, 255, scene_textIcon(type, icon, spell));
         return;
     }
     default:

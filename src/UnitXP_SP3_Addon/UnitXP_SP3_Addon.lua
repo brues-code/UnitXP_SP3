@@ -367,6 +367,10 @@ local sections = {{
         tip = T["The name of a Windows font"],
         detail = T["Press Enter to set it"]
     }, {
+        kind = "check", key = "spellIcons", cvar = "UXP_CombatTextSpellIcons", shown = combatTextShown,
+        label = T["Spell Icons"],
+        tip = T["Show the icon of the spell left of its damage"]
+    }, {
         kind = "check", key = "wowStyleCrit", cvar = "UXP_WowStyleCrit", shown = combatTextShown,
         label = T["WoW-style Crits"],
         tip = T["Crits grow, settle, and then float away"],
@@ -386,6 +390,11 @@ local sections = {{
         step = 10, shown = wowStyleCritShown,
         label = T["Crit Grow Time (ms)"],
         tip = T["How long a crit takes to grow"]
+    }, {
+        kind = "check", key = "schoolColors", cvar = "UXP_CombatTextSchoolColors",
+        label = T["Spell School Colors"],
+        tip = T["Color the damage of a spell by its school, for example orange for fire"],
+        detail = T["Physical damage keeps its color"]
     }}
 }, {
     title = T["Targeting"],

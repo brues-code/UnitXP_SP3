@@ -102,6 +102,11 @@ UnitXP_SP3_translation["ruRU"] = {
     ["The size a crit settles at"] = "Размер, который принимает крит перед полётом",
     ["Crit Grow Time (ms)"] = "Время роста крита (мс)",
     ["How long a crit takes to grow"] = "Сколько времени занимает рост крита",
+    ["Spell Icons"] = "Значки заклинаний",
+    ["Show the icon of the spell left of its damage"] = "Показывать значок заклинания слева от его урона",
+    ["Spell School Colors"] = "Цвета школ магии",
+    ["Color the damage of a spell by its school, for example orange for fire"] = "Окрашивать урон заклинания в цвет его школы, например огонь — в оранжевый",
+    ["Physical damage keeps its color"] = "Физический урон сохраняет свой цвет",
 
     ["Targeting"] = "Выбор цели",
     ["In-combat Filter"] = "Фильтр участников боя",

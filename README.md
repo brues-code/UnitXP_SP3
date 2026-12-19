@@ -56,6 +56,10 @@ The camera also stops a small distance before a wall, so that it does not look t
 
 **Anti-aliased Combat Text** replaces the floating combat text of the client. It draws the text with a Windows font. You can set the font, the size and the height above the enemy. Honor gains show the rank badge of the killed player.
 
+**Spell Icons** shows the icon of a spell to the left of its damage. Miss words of a spell, such as Resist, also show the icon. Melee swings and damage shields have no icon. Spell Icons works only with Anti-aliased Combat Text.
+
+**Spell School Colors** gives the damage of a spell the color of its school: holy, fire, nature, frost, shadow or arcane. Physical damage keeps its color. This setting also works without Anti-aliased Combat Text.
+
 Crits have two styles:
 
 - **WoW-style Crits**: the crit grows, settles, and then floats away. **Crit Peak Size**, **Crit End Size** and **Crit Grow Time** set the size and the speed.
@@ -136,6 +140,8 @@ On each connection to the server, UnitXP_SP3 makes the client acknowledge each p
 | `UXP_CombatTextFontSize` | 40 | 10 to 100 |
 | `UXP_CombatTextFont` | Cambria | the name of a Windows font |
 | `UXP_CombatTextHeight` | 55 | 0 to 256 |
+| `UXP_CombatTextSpellIcons` | 0 | 0 or 1 |
+| `UXP_CombatTextSchoolColors` | 0 | 0 or 1 |
 | `UXP_WowStyleCrit` | 0 | 0 or 1 |
 | `UXP_CritPeakScale` | 250 | 100 to 500 (percent) |
 | `UXP_CritEndScale` | 130 | 50 to 300 (percent) |

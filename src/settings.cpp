@@ -162,6 +162,8 @@ namespace {
         { "UXP_CombatTextFontSize", "40", &applyFontSize, 10.0, 100.0 },
         { "UXP_CombatTextFont", "Cambria", &applyFontName, noRange, 0 },
         { "UXP_CombatTextHeight", "55", &applyNameplateHeight, 0.0, 256.0 },
+        { "UXP_CombatTextSpellIcons", "0", &applySwitch<&worldText::spellIcons>, noRange, 0 },
+        { "UXP_CombatTextSchoolColors", "0", &applySwitch<&scene_schoolColors>, noRange, 0 },
         { "UXP_WowStyleCrit", "0", &applyWowStyleCrit, noRange, 0 },
         { "UXP_CritPeakScale", "250", &applyCritPeakScale, 100.0, 500.0 },
         { "UXP_CritEndScale", "130", &applyCritEndScale, 50.0, 300.0 },

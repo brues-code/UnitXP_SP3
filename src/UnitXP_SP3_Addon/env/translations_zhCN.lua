@@ -102,6 +102,11 @@ UnitXP_SP3_translation["zhCN"] = {
     ["The size a crit settles at"] = "暴击数字停顿稳定后的大小",
     ["Crit Grow Time (ms)"] = "暴击放大时间 (ms)",
     ["How long a crit takes to grow"] = "暴击数字放大到峰值所需的时间",
+    ["Spell Icons"] = "法术图标",
+    ["Show the icon of the spell left of its damage"] = "在法术伤害数字左侧显示该法术的图标",
+    ["Spell School Colors"] = "法术系别颜色",
+    ["Color the damage of a spell by its school, for example orange for fire"] = "按法术系别为伤害着色，例如火焰为橙色",
+    ["Physical damage keeps its color"] = "物理伤害保持原有颜色",
 
     ["Targeting"] = "目标选择",
     ["In-combat Filter"] = "战斗中过滤",

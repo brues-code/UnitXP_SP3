@@ -30,6 +30,8 @@ extern D3DXCREATESPRITE pD3DXCreateSprite;
 extern bool scene_isEnabled;
 extern bool scene_useXP3combatText;
 extern bool scene_hideEXPtext;
+// A spell's damage and miss words take the colour of its school
+extern bool scene_schoolColors;
 extern int scene_fontSize;
 extern LPDIRECT3DDEVICE9 scene_lastDXdevice;
 extern std::string scene_userSelectedFontName;

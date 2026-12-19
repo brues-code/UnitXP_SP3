@@ -16,6 +16,7 @@ bool worldText::wowStyleCrit = false;
 double worldText::critPeakScale = 2.5;
 double worldText::critEndScale = 1.3;
 double worldText::critPopUpTime = 0.07;
+bool worldText::spellIcons = false;
 
 // The interface scale: uiScale while useUiScale is on, else 1
 static float interfaceScale() {
@@ -28,15 +29,18 @@ static float interfaceScale() {
     return 1.0f;
 }
 
-// The Direct3D texture of a PvP rank's badge, 5 to 19: one of the 15 the client loads at world entry into
-// s_rankBadgeTextures 0xce88dc for its honor text. GetTextureDeviceObject 0x44acf0 gives the texture's device
-// texture, waiting for its file, and the Direct3D device's LoadTexture 0x5a0d70 creates and uploads the
-// Direct3D texture, at +0x48, when the client has not drawn that badge yet. Null when there is none.
-static IDirect3DTexture9* rankBadgeTexture(uint32_t rank) {
+// One of the 15 badges the client loads at world entry into s_rankBadgeTextures 0xce88dc for its honor text
+worldText::Icon worldText::rankBadge(uint32_t rank) {
     if (rank < 5 || rank > 19) {
-        return NULL;
+        return {};
     }
-    void* texture = reinterpret_cast<void* const*>(0xce88dc)[rank - 5];
+    return { reinterpret_cast<void* const*>(0xce88dc)[rank - 5], 0.0f };
+}
+
+// The Direct3D texture of a client texture. GetTextureDeviceObject 0x44acf0 gives its device texture, waiting for
+// its file, and the Direct3D device's LoadTexture 0x5a0d70 creates and uploads the Direct3D texture, at +0x48, when
+// the client has not drawn the texture yet. Null when there is none.
+static IDirect3DTexture9* deviceTexture(void* texture) {
     if (texture == NULL) {
         return NULL;
     }
@@ -65,8 +69,8 @@ static D3DMATRIX scaleAndMove(float scale, float x, float y) {
     return transform;
 }
 
-worldText::Text::Text(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, double totalTime, double fadeOutTime, ID3DXFont* measureFont)
-    : m_text(std::move(text)), m_stickToGUID(stickToGUID), m_playerGUID(vanilla1121_playerGUID()), m_r(r), m_g(g), m_b(b), m_a(a),
+worldText::Text::Text(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, Icon icon, double totalTime, double fadeOutTime, ID3DXFont* measureFont)
+    : m_text(std::move(text)), m_icon(icon), m_stickToGUID(stickToGUID), m_playerGUID(vanilla1121_playerGUID()), m_r(r), m_g(g), m_b(b), m_a(a),
     m_alpha(1.0), m_sprite(NULL), m_totalTime(totalTime), m_fadeOutTime(fadeOutTime) {
     QueryPerformanceCounter(&m_startTime);
     m_timingPrecision.QuadPart = getPerformanceCounterFrequency().QuadPart / animationFPS;
@@ -146,10 +150,34 @@ void worldText::Text::drawWithShadow(ID3DXFont* font, DWORD format) {
     font->DrawTextW(m_sprite, m_text.c_str(), -1, &m_rect, format, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), m_r, m_g, m_b));
 }
 
-worldText::Floating::Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, uint32_t rankBadge)
-    : Text(std::move(text), stickToGUID, r, g, b, a, 1.9, 1.3, font) {
+void worldText::Text::drawIcon(double scale) {
+    IDirect3DTexture9* texture = deviceTexture(m_icon.texture);
+    D3DSURFACE_DESC desc = {};
+    if (texture == NULL || FAILED(texture->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0) {
+        return;
+    }
+    const LONG insetX = static_cast<LONG>(desc.Width * m_icon.inset);
+    const LONG insetY = static_cast<LONG>(desc.Height * m_icon.inset);
+    const RECT source = { insetX, insetY, static_cast<LONG>(desc.Width) - insetX, static_cast<LONG>(desc.Height) - insetY };
+
+    const float s = static_cast<float>(scale);
+    const float size = static_cast<float>(m_height);
+    const float cx = (m_rect.left + m_rect.right) / 2.0f;
+    const float cy = (m_rect.top + m_rect.bottom) / 2.0f;
+    const float left = cx + s * (m_rect.left - size * 1.25f - cx);
+    const float top = cy + s * (m_rect.top - cy);
+
+    D3DXMATRIX previous;
+    m_sprite->GetTransform(&previous);
+    const D3DMATRIX transform = scaleAndMove(s * size / (source.bottom - source.top), left, top);
+    m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&transform));
+    m_sprite->Draw(texture, &source, NULL, NULL, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), 255, 255, 255));
+    m_sprite->SetTransform(&previous);
+}
+
+worldText::Floating::Floating(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, FLOATING_DIRECTION direction, ID3DXFont* font, ID3DXSprite* sprite, bool serif, Icon icon)
+    : Text(std::move(text), stickToGUID, r, g, b, a, icon, 1.9, 1.3, font) {
     m_serif = serif;
-    m_rankBadge = rankBadge;
     m_direction = direction;
     m_instanceCount++;
     m_arcTowardsRight = m_instanceCount % 2 == 0 ? 1 : -1;
@@ -202,27 +230,15 @@ int worldText::Floating::update(ID3DXFont* font, ID3DXSprite* sprite) {
 
 void worldText::Floating::draw() {
     drawWithShadow(m_font, DT_LEFT);
-
-    // The badge, as tall as the text and a quarter of that left of it
-    IDirect3DTexture9* badge = rankBadgeTexture(m_rankBadge);
-    D3DSURFACE_DESC desc = {};
-    if (badge != NULL && SUCCEEDED(badge->GetLevelDesc(0, &desc)) && desc.Height > 0) {
-        const float size = static_cast<float>(m_height);
-        const D3DMATRIX transform = scaleAndMove(size / desc.Height, m_rect.left - size * 1.25f, static_cast<float>(m_rect.top));
-        m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&transform));
-        m_sprite->Draw(badge, NULL, NULL, NULL, D3DCOLOR_ARGB(static_cast<int>(m_a * m_alpha), 255, 255, 255));
-
-        const D3DMATRIX identity = scaleAndMove(1.0f, 0.0f, 0.0f);
-        m_sprite->SetTransform(reinterpret_cast<const D3DXMATRIX*>(&identity));
-    }
+    drawIcon(1.0);
 }
 
 void worldText::Floating::fastForward(int ffDistance) {
     m_startTime.QuadPart -= static_cast<LONGLONG>((static_cast<double>(ffDistance) / static_cast<double>(m_floatingDistance)) * m_totalTime * animationFPS) * m_timingPrecision.QuadPart;
 }
 
-worldText::Crit::Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, const FontSet& fonts, ID3DXSprite* sprite)
-    : Text(std::move(text), stickToGUID, r, g, b, a, 2.2, 1.6, fonts.huge) {
+worldText::Crit::Crit(std::wstring text, uint64_t stickToGUID, int r, int g, int b, int a, Icon icon, const FontSet& fonts, ID3DXSprite* sprite)
+    : Text(std::move(text), stickToGUID, r, g, b, a, icon, 2.2, 1.6, fonts.huge) {
     m_scale = 1.0;
     m_fontDraw = fonts.normal;
     m_drawFormat = DT_LEFT;
@@ -380,6 +396,7 @@ void worldText::Crit::draw() {
     if (scaled) {
         m_sprite->SetTransform(&previous);
     }
+    drawIcon(drawScale);
 }
 
 worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, const FontSet& fonts, ID3DXSprite* sprite, bool serif) {
@@ -392,6 +409,10 @@ worldText::CritsGroup::CritsGroup(uint64_t stickToGUID, const FontSet& fonts, ID
     SetRect(&rectTemp, 0, 0, 1, 1);
     m_pushHeight = (wowStyleCrit ? fonts.huge : fonts.big)->DrawTextW(NULL, L"88888", -1, &rectTemp, DT_LEFT | DT_CALCRECT, D3DCOLOR_XRGB(200, 200, 200));
     m_pushWidth = rectTemp.right;
+    // Room for a crit's icon, as wide as the crit is tall and a quarter of that apart from it
+    if (spellIcons) {
+        m_pushWidth += m_pushHeight * 5 / 4;
+    }
 }
 
 int worldText::CritsGroup::update(const FontSet& fonts, ID3DXSprite* sprite) {
@@ -434,8 +455,8 @@ void worldText::CritsGroup::draw() {
 
 // The new crit takes the centre. The one there moves to the first free place beside it, above it or below it, on a
 // random side when both sides are free; with no place free, it ends.
-void worldText::CritsGroup::add(std::wstring text, int r, int g, int b, int a) {
-    Crit crit(std::move(text), m_stickToGUID, r, g, b, a, m_fonts, m_sprite);
+void worldText::CritsGroup::add(std::wstring text, int r, int g, int b, int a, Icon icon) {
+    Crit crit(std::move(text), m_stickToGUID, r, g, b, a, icon, m_fonts, m_sprite);
 
     if (m_slots[0].has_value()) {
         static const int rowOffsetY[] = { 0, -1, 1 };
