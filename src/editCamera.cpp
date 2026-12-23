@@ -90,7 +90,7 @@ static float cameraUnitEyeHeight(const uint32_t camera) {
     return result;
 }
 
-// Points the camera along forward and keeps it level: its right axis stays horizontal, and its up axis is square to both
+// Points the camera along forward and keeps it level: its left axis stays horizontal, and its up axis is square to both
 static void setCameraForward(const uint32_t camera, C3Vector forward) {
     if (vectorAlmostZero(forward)) {
         return;
@@ -98,14 +98,14 @@ static void setCameraForward(const uint32_t camera, C3Vector forward) {
     vectorNormalize(forward);
 
     // The basis follows https://medium.com/@carmencincotti/lets-look-at-magic-lookat-matrices-c77e53ebdf78, in the
-    // client's axes
-    C3Vector right = vectorCrossProduct({ 0.0f, 0.0f, 1.0f }, forward);
-    vectorNormalize(right);
-    C3Vector up = vectorCrossProduct(forward, right);
+    // client's axes, where z cross forward points left
+    C3Vector left = vectorCrossProduct({ 0.0f, 0.0f, 1.0f }, forward);
+    vectorNormalize(left);
+    C3Vector up = vectorCrossProduct(forward, left);
     vectorNormalize(up);
 
     vanilla1121_setCameraForwardVector(camera, forward);
-    vanilla1121_setCameraRightVector(camera, right);
+    vanilla1121_setCameraLeftVector(camera, left);
     vanilla1121_setCameraUpVector(camera, up);
 }
 
@@ -189,7 +189,7 @@ static C3Vector keepComponents(const C3Vector& a, const C3Vector& keep) {
 }
 
 // The correction that keeps the camera's near clip plane out of a wall after it moved from noCollisionCameraPosition
-// to couldCollideCameraPosition along one of its axes: the right one with the horizontal field of view, or the up one
+// to couldCollideCameraPosition along one of its axes: the left one with the horizontal field of view, or the up one
 // with the vertical. positive says the move went along the axis, and keep has 1 for each component the move changes.
 static C3Vector nearClipCollisionCheck(const uint32_t camera, C3Vector axis, float fov, bool positive, const C3Vector& keep, const C3Vector& noCollisionCameraPosition, const C3Vector& couldCollideCameraPosition) {
     float nearClip = vanilla1121_getCameraNearClip(camera);
@@ -260,7 +260,8 @@ static uint32_t __fastcall detoured_cameraOnFrame(uint32_t unused, uint32_t came
 
                     lastHorizontalNearClipCorrection = {};
                     if (horizontal) {
-                        lastHorizontalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraRightVector(camera), vanilla1121_getCameraFoV(camera), cameraHorizontalAddend > 0.0f, { 1.0f, 1.0f, 0.0f }, cameraOriginalPosition, cameraTranslatedPosition);
+                        // A positive horizontal addend moves the camera right, against the left axis
+                        lastHorizontalNearClipCorrection = nearClipCollisionCheck(camera, vanilla1121_getCameraLeftVector(camera), vanilla1121_getCameraFoV(camera), cameraHorizontalAddend < 0.0f, { 1.0f, 1.0f, 0.0f }, cameraOriginalPosition, cameraTranslatedPosition);
                     }
 
                     // Check if camera hits a wall

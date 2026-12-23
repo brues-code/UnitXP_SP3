@@ -158,12 +158,13 @@ float vanilla1121_getCameraNearClip(uint32_t camera);
 // Width divide height
 float vanilla1121_getCameraAspectRatio(uint32_t camera);
 uint32_t vanilla1121_getCameraIntersectFlag();
-// The camera's basis vectors, in the world's frame also while the camera rides a transport
+// The camera's basis vectors, in the world's frame also while the camera rides a transport: forward, left (the way
+// a unit facing forward strafes left) and up
 C3Vector vanilla1121_getCameraForwardVector(uint32_t camera);
-C3Vector vanilla1121_getCameraRightVector(uint32_t camera);
+C3Vector vanilla1121_getCameraLeftVector(uint32_t camera);
 C3Vector vanilla1121_getCameraUpVector(uint32_t camera);
 void vanilla1121_setCameraForwardVector(uint32_t camera, const C3Vector& v);
-void vanilla1121_setCameraRightVector(uint32_t camera, const C3Vector& v);
+void vanilla1121_setCameraLeftVector(uint32_t camera, const C3Vector& v);
 void vanilla1121_setCameraUpVector(uint32_t camera, const C3Vector& v);
 // Get Raid/Party target mark.
 // Return icon index as https://wowwiki-archive.fandom.com/wiki/API_GetRaidTargetIndex

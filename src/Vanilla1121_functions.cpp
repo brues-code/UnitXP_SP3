@@ -353,7 +353,8 @@ float vanilla1121_getCameraAspectRatio(uint32_t camera) {
     return *reinterpret_cast<float*>(camera + 0x44);
 }
 
-// The camera's basis is three rows at +0x14: forward, then the one this DLL calls right, then up. While the
+// The camera's basis is three rows at +0x14: forward, left and up, the identity at no yaw, pitch or roll (0x7bf4b0),
+// so left is +y while forward is +x, the way strafing left moves a unit facing +x (0x7c5a20). While the
 // camera's target rides a transport, whose GUID the camera keeps at +0x98, the rows are in the transport's frame,
 // turned about the vertical axis by its facing. CCamera::GetForward 0x511f40, GetLeft 0x511fe0 and GetUp 0x512080,
 // slots 1 to 3 of the camera's vtable, give a row in the world's frame, as the world frame takes the view from
@@ -389,7 +390,7 @@ C3Vector vanilla1121_getCameraForwardVector(uint32_t camera) {
     return cameraBasisRow(camera, 0);
 }
 
-C3Vector vanilla1121_getCameraRightVector(uint32_t camera) {
+C3Vector vanilla1121_getCameraLeftVector(uint32_t camera) {
     return cameraBasisRow(camera, 1);
 }
 
@@ -401,7 +402,7 @@ void vanilla1121_setCameraForwardVector(uint32_t camera, const C3Vector& v) {
     setCameraBasisRow(camera, 0, v);
 }
 
-void vanilla1121_setCameraRightVector(uint32_t camera, const C3Vector& v) {
+void vanilla1121_setCameraLeftVector(uint32_t camera, const C3Vector& v) {
     setCameraBasisRow(camera, 1, v);
 }
 
