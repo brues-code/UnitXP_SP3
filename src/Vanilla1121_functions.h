@@ -158,6 +158,7 @@ float vanilla1121_getCameraNearClip(uint32_t camera);
 // Width divide height
 float vanilla1121_getCameraAspectRatio(uint32_t camera);
 uint32_t vanilla1121_getCameraIntersectFlag();
+// The camera's basis vectors, in the world's frame also while the camera rides a transport
 C3Vector vanilla1121_getCameraForwardVector(uint32_t camera);
 C3Vector vanilla1121_getCameraRightVector(uint32_t camera);
 C3Vector vanilla1121_getCameraUpVector(uint32_t camera);

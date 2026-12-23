@@ -353,52 +353,60 @@ float vanilla1121_getCameraAspectRatio(uint32_t camera) {
     return *reinterpret_cast<float*>(camera + 0x44);
 }
 
-C3Vector vanilla1121_getCameraForwardVector(uint32_t camera) {
+// The camera's basis is three rows at +0x14: forward, then the one this DLL calls right, then up. While the
+// camera's target rides a transport, whose GUID the camera keeps at +0x98, the rows are in the transport's frame,
+// turned about the vertical axis by its facing. CCamera::GetForward 0x511f40, GetLeft 0x511fe0 and GetUp 0x512080,
+// slots 1 to 3 of the camera's vtable, give a row in the world's frame, as the world frame takes the view from
+// GetForward (0x482ea0) and the eye's placement does (0x50de00).
+static C3Vector cameraBasisRow(uint32_t camera, int row) {
+    typedef void(__thiscall* GETROW)(uint32_t camera, C3Vector* out);
+    const uint32_t vtable = *reinterpret_cast<uint32_t*>(camera);
     C3Vector result = {};
-    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
-    result.x = matCamera[0];
-    result.y = matCamera[1];
-    result.z = matCamera[2];
+    reinterpret_cast<GETROW>(*reinterpret_cast<uint32_t*>(vtable + 4 * (1 + row)))(camera, &result);
     return result;
+}
+
+// Stores a row of the camera's basis given in the world's frame. A getter gives the stored row times the rotation
+// CCamera::BuildTransportRotation 0x511e90 makes, so the row is stored times its transpose, its inverse.
+static void setCameraBasisRow(uint32_t camera, int row, const C3Vector& v) {
+    float* stored = reinterpret_cast<float*>(camera + 0x14) + 3 * row;
+    if (*reinterpret_cast<uint64_t*>(camera + 0x98) == 0) {
+        stored[0] = v.x;
+        stored[1] = v.y;
+        stored[2] = v.z;
+        return;
+    }
+
+    typedef void(__thiscall* BUILDTRANSPORTROTATION)(uint32_t camera, float* out);
+    float rotation[9] = {};
+    reinterpret_cast<BUILDTRANSPORTROTATION>(0x511e90)(camera, rotation);
+    for (int i = 0; i < 3; ++i) {
+        stored[i] = v.x * rotation[3 * i] + v.y * rotation[3 * i + 1] + v.z * rotation[3 * i + 2];
+    }
+}
+
+C3Vector vanilla1121_getCameraForwardVector(uint32_t camera) {
+    return cameraBasisRow(camera, 0);
 }
 
 C3Vector vanilla1121_getCameraRightVector(uint32_t camera) {
-    C3Vector result = {};
-    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
-    result.x = matCamera[3];
-    result.y = matCamera[4];
-    result.z = matCamera[5];
-    return result;
+    return cameraBasisRow(camera, 1);
 }
 
 C3Vector vanilla1121_getCameraUpVector(uint32_t camera) {
-    C3Vector result = {};
-    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
-    result.x = matCamera[6];
-    result.y = matCamera[7];
-    result.z = matCamera[8];
-    return result;
+    return cameraBasisRow(camera, 2);
 }
 
 void vanilla1121_setCameraForwardVector(uint32_t camera, const C3Vector& v) {
-    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
-    matCamera[0] = v.x;
-    matCamera[1] = v.y;
-    matCamera[2] = v.z;
+    setCameraBasisRow(camera, 0, v);
 }
 
 void vanilla1121_setCameraRightVector(uint32_t camera, const C3Vector& v) {
-    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
-    matCamera[3] = v.x;
-    matCamera[4] = v.y;
-    matCamera[5] = v.z;
+    setCameraBasisRow(camera, 1, v);
 }
 
 void vanilla1121_setCameraUpVector(uint32_t camera, const C3Vector& v) {
-    float* matCamera = reinterpret_cast<float*>(camera + 0x14);
-    matCamera[6] = v.x;
-    matCamera[7] = v.y;
-    matCamera[8] = v.z;
+    setCameraBasisRow(camera, 2, v);
 }
 
 uint32_t vanilla1121_getCameraIntersectFlag() {
